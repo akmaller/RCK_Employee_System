@@ -1,0 +1,3 @@
+fullName,birthPlace,birthDate,phoneNumber,email,nationalId,familyCardNumber,maritalStatus,spouseName,children,startDate,motherMaidenName,bloodType,postalCode,address
+"Rani Kusuma","Jakarta","1990-04-12","081234567890","rani.kusuma@example.com","3276011204900001","3276012204900001","MARRIED","Ari Satya","[{""name"":""Adi Satya"",""birthDate"":""2015-09-20""}]","2015-01-05","Siti Rahma","O","12940","Jl. Melati No. 1, Kebayoran Baru, Jakarta Selatan"
+"Agus Pratama","Bandung","1987-08-02","081298765432","agus.pratama@example.com","3273010208870002","3273011208870002","SINGLE","","[]","2018-03-12","Dewi Lestari","A","40286","Jl. Cendana No. 12, Bandung"

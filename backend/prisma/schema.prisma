@@ -1,0 +1,147 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique
+  passwordHash  String
+  fullName      String
+  role          UserRole  @default(ADMIN)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  contracts     Contract[] @relation("ContractSignedBy")
+}
+
+model Employee {
+  id                String            @id @default(cuid())
+  fullName          String
+  birthPlace        String
+  birthDate         DateTime
+  phoneNumber       String
+  email             String?           @unique
+  nationalId        String            @unique
+  familyCardNumber  String            @unique
+  maritalStatus     MaritalStatus
+  spouseName        String?
+  children          String?
+  startDate         DateTime
+  motherMaidenName  String
+  bloodType         String?
+  postalCode        String
+  address           String?
+  position          Position?         @relation(fields: [positionId], references: [id])
+  positionId        String?
+  contracts         Contract[]
+  salarySlips       SalarySlip[]
+  attendanceRecords AttendanceRecord[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+}
+
+model Position {
+  id          String     @id @default(cuid())
+  title       String     @unique
+  description String?
+  employees   Employee[]
+  contracts   Contract[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Contract {
+  id             String    @id @default(cuid())
+  contractCode   String    @unique
+  employee       Employee  @relation(fields: [employeeId], references: [id])
+  employeeId     String
+  position       Position  @relation(fields: [positionId], references: [id])
+  positionId     String
+  salary         Int       @default(0)
+  currency       String    @default("IDR")
+  startDate      DateTime
+  endDate        DateTime
+  signedByUser   User?     @relation("ContractSignedBy", fields: [signedByUserId], references: [id])
+  signedByUserId String?
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model SalarySlip {
+  id             String   @id @default(cuid())
+  slipNumber     String   @unique
+  employee       Employee @relation(fields: [employeeId], references: [id])
+  employeeId     String
+  periodStart    DateTime
+  periodEnd      DateTime
+  baseSalary     Int      @default(0)
+  allowances     Int      @default(0)
+  overtimePay    Int      @default(0)
+  bonuses        Int      @default(0)
+  deductions     Int      @default(0)
+  netSalary      Int      @default(0)
+  additionalInfo String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model AttendanceRecord {
+  id            String           @id @default(cuid())
+  employee      Employee         @relation(fields: [employeeId], references: [id])
+  employeeId    String
+  date          DateTime
+  checkIn       DateTime?
+  checkOut      DateTime?
+  status        AttendanceStatus @default(PRESENT)
+  overtimeHours Float            @default(0)
+  remarks       String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model AppSetting {
+  id                        String   @id @default("singleton")
+  applicationName           String?
+  applicationDescription    String?
+  logoUrl                   String?
+  iconUrl                   String?
+  footerText                String?
+  salarySlipSignature       String?
+  employeeCardBackgroundUrl String?
+  employeeCardBackgroundBackUrl String?
+  employeeCardOrientation   CardOrientation @default(LANDSCAPE)
+  employeeCardVisibleFields Json?
+  updatedAt                DateTime @updatedAt
+  createdAt                DateTime @default(now())
+}
+
+enum CardOrientation {
+  LANDSCAPE
+  PORTRAIT
+}
+
+enum UserRole {
+  ADMIN
+  HRD
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+  SICK
+}

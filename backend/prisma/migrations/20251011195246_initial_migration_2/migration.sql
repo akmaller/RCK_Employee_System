@@ -1,0 +1,1 @@
+-- This migration is intentionally left blank. The AppSetting table is created in later migrations.

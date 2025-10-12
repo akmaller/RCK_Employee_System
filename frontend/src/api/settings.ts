@@ -1,0 +1,43 @@
+import { apiClient } from './client'
+
+export type CardOrientation = 'LANDSCAPE' | 'PORTRAIT'
+
+export type EmployeeCardFieldKey =
+  | 'fullName'
+  | 'nationalId'
+  | 'position'
+  | 'startDate'
+  | 'phoneNumber'
+  | 'email'
+  | 'bloodType'
+  | 'address'
+
+export interface AppSettings {
+  id: string
+  applicationName?: string | null
+  applicationDescription?: string | null
+  logoUrl?: string | null
+  iconUrl?: string | null
+  footerText?: string | null
+  salarySlipSignature?: string | null
+  employeeCardBackgroundUrl?: string | null
+  employeeCardBackgroundBackUrl?: string | null
+  employeeCardOrientation: CardOrientation
+  employeeCardVisibleFields?: EmployeeCardFieldKey[] | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const getAppSettings = async (): Promise<AppSettings | null> => {
+  const { data } = await apiClient.get<AppSettings | null>('/settings')
+  return data
+}
+
+export const updateAppSettings = async (payload: FormData): Promise<AppSettings> => {
+  const { data } = await apiClient.put<AppSettings>('/settings', payload, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  })
+  return data
+}

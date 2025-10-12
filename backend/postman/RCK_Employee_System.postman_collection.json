@@ -1,0 +1,702 @@
+{
+  "info": {
+    "name": "RCK Employee System API",
+    "_postman_id": "c80dc1b0-be2c-4da7-b78a-1cc0fd08c6c3",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection covering the authenticated API used by the RCK Employee System backend. Start with **Auth / Login** to obtain a bearer token, set the `token` collection variable, and use the other folders to exercise protected endpoints."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication endpoints (no token required).",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticate with administrator credentials. Copy the `token` from the response and set it as the `token` collection variable."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Employees",
+      "description": "CRUD and bulk import/export for employees.",
+      "item": [
+        {
+          "name": "List Employees",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/employees",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "employees"
+              ]
+            },
+            "description": "Retrieve all employees ordered by creation date (newest first)."
+          },
+          "response": []
+        },
+        {
+          "name": "Export Employees (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/employees/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "employees",
+                "export"
+              ]
+            },
+            "description": "Download employees as a UTF-8 CSV export."
+          },
+          "response": []
+        },
+        {
+          "name": "Import Employees (CSV)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "description": "Upload a CSV matching the structure of `backend/examples/employees_sample.csv`.",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/employees/import",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "employees",
+                "import"
+              ]
+            },
+            "description": "Bulk import employees from a CSV file. The CSV must contain the headers shown in the sample file."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jane Doe\",\n  \"birthPlace\": \"Jakarta\",\n  \"birthDate\": \"1990-01-15\",\n  \"phoneNumber\": \"081234567890\",\n  \"email\": \"jane.doe@example.com\",\n  \"nationalId\": \"1234567890\",\n  \"familyCardNumber\": \"0987654321\",\n  \"maritalStatus\": \"SINGLE\",\n  \"children\": [],\n  \"startDate\": \"2024-01-01\",\n  \"motherMaidenName\": \"Mary Doe\",\n  \"bloodType\": \"O\",\n  \"postalCode\": \"12345\",\n  \"address\": \"Jl. Merdeka No. 1\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/employees",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "employees"
+              ]
+            },
+            "description": "Create a new employee. `maritalStatus` accepts `SINGLE` or `MARRIED`. Provide `spouseName` when married."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Employee Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/employees/{{employeeId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "employees",
+                "{{employeeId}}"
+              ]
+            },
+            "description": "Fetch a single employee with related position, contracts, salary slips, and attendance records. Set the `employeeId` variable before sending."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Employee",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"081298765432\",\n  \"email\": \"jane.updated@example.com\",\n  \"address\": \"Jl. Melati No. 8\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/employees/{{employeeId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "employees",
+                "{{employeeId}}"
+              ]
+            },
+            "description": "Partially update employee fields. Fields omitted from the body remain unchanged."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Employee",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/employees/{{employeeId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "employees",
+                "{{employeeId}}"
+              ]
+            },
+            "description": "Remove an employee record permanently."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Positions",
+      "description": "Job position reference data.",
+      "item": [
+        {
+          "name": "List Positions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/positions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "positions"
+              ]
+            },
+            "description": "Retrieve every position along with employee usage counts."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Position",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"HR Manager\",\n  \"description\": \"Responsible for managing HR operations\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/positions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "positions"
+              ]
+            },
+            "description": "Create a new job position."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Position",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Oversees company-wide HR policies\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/positions/{{positionId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "positions",
+                "{{positionId}}"
+              ]
+            },
+            "description": "Update the specified position. Set the `positionId` variable."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Position",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/positions/{{positionId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "positions",
+                "{{positionId}}"
+              ]
+            },
+            "description": "Delete a position. Ensure no employees depend on it."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Contracts",
+      "description": "Employment contract records.",
+      "item": [
+        {
+          "name": "List Contracts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/contracts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "contracts"
+              ]
+            },
+            "description": "Retrieve contracts including employee, position, and signer details."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Contract",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeId\": \"{{employeeId}}\",\n  \"positionId\": \"{{positionId}}\",\n  \"salary\": 10000000,\n  \"currency\": \"IDR\",\n  \"startDate\": \"2024-01-01\",\n  \"endDate\": \"2024-12-31\",\n  \"notes\": \"Annual contract\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/contracts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "contracts"
+              ]
+            },
+            "description": "Create a new contract. `salary` must be numeric."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Contract Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/contracts/{{contractId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "contracts",
+                "{{contractId}}"
+              ]
+            },
+            "description": "Retrieve a single contract by identifier."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Contract",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"salary\": 11500000,\n  \"notes\": \"Adjusted salary after review\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/contracts/{{contractId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "contracts",
+                "{{contractId}}"
+              ]
+            },
+            "description": "Patch an existing contract."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Contract",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/contracts/{{contractId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "contracts",
+                "{{contractId}}"
+              ]
+            },
+            "description": "Delete a contract and refresh the employee's position."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Salary Slips",
+      "description": "Employee payroll slips.",
+      "item": [
+        {
+          "name": "List Salary Slips",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/salary-slips?employeeId={{employeeId}}&month=2024-01",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "salary-slips"
+              ],
+              "query": [
+                {
+                  "key": "employeeId",
+                  "value": "{{employeeId}}",
+                  "description": "Optional filter."
+                },
+                {
+                  "key": "month",
+                  "value": "2024-01",
+                  "description": "Optional YYYY-MM filter."
+                }
+              ]
+            },
+            "description": "List salary slips optionally filtered by employee and/or month."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Salary Slip",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeId\": \"{{employeeId}}\",\n  \"periodStart\": \"2024-01-01\",\n  \"periodEnd\": \"2024-01-31\",\n  \"baseSalary\": 9000000,\n  \"allowances\": 1000000,\n  \"overtimePay\": 250000,\n  \"bonuses\": 500000,\n  \"deductions\": 150000,\n  \"notes\": \"January payroll\",\n  \"components\": [\n    {\n      \"label\": \"Meal Allowance\",\n      \"amount\": 500000,\n      \"type\": \"ALLOWANCE\"\n    },\n    {\n      \"label\": \"Late Penalty\",\n      \"amount\": 150000,\n      \"type\": \"DEDUCTION\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/salary-slips",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "salary-slips"
+              ]
+            },
+            "description": "Create a salary slip. Net salary is computed by the server."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Salary Slip Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/salary-slips/{{slipId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "salary-slips",
+                "{{slipId}}"
+              ]
+            },
+            "description": "Retrieve a single payroll slip."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Salary Slip",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/salary-slips/{{slipId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "salary-slips",
+                "{{slipId}}"
+              ]
+            },
+            "description": "Remove a salary slip."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Attendance",
+      "description": "Daily attendance tracking.",
+      "item": [
+        {
+          "name": "List Attendance Records",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/attendance?employeeId={{employeeId}}&from=2024-01-01&to=2024-01-31",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "attendance"
+              ],
+              "query": [
+                {
+                  "key": "employeeId",
+                  "value": "{{employeeId}}",
+                  "description": "Optional filter."
+                },
+                {
+                  "key": "from",
+                  "value": "2024-01-01",
+                  "description": "Optional ISO date filter (inclusive)."
+                },
+                {
+                  "key": "to",
+                  "value": "2024-01-31",
+                  "description": "Optional ISO date filter (inclusive)."
+                }
+              ]
+            },
+            "description": "Retrieve attendance records optionally filtered by employee and date range."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Attendance Record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeId\": \"{{employeeId}}\",\n  \"date\": \"2024-01-10\",\n  \"checkIn\": \"2024-01-10T08:00:00.000Z\",\n  \"checkOut\": \"2024-01-10T17:00:00.000Z\",\n  \"status\": \"PRESENT\",\n  \"overtimeHours\": 2,\n  \"remarks\": \"Worked on project rollout\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/attendance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "attendance"
+              ]
+            },
+            "description": "Create an attendance record. `status` can be `PRESENT`, `ABSENT`, `LEAVE`, or `SICK`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Attendance Record",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkOut\": \"2024-01-10T18:00:00.000Z\",\n  \"overtimeHours\": 3\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/attendance/{{attendanceId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "attendance",
+                "{{attendanceId}}"
+              ]
+            },
+            "description": "Update an attendance record by identifier."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Attendance Record",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/attendance/{{attendanceId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "attendance",
+                "{{attendanceId}}"
+              ]
+            },
+            "description": "Delete an attendance record permanently."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Utilities",
+      "description": "General utility endpoints.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/../health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "..",
+                "health"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Check if the service is up. This endpoint is public and does not require authentication."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:4000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
