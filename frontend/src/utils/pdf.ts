@@ -151,7 +151,12 @@ export const downloadEmployeeCard = async (employee: Employee, settings?: AppSet
   const frontFields = resolvedFields.slice(0, frontFieldCount)
   const backFields = resolvedFields.slice(frontFieldCount)
 
+  const employeePhotoUrl = employee.photoUrl ?? null
+  const photoDataPromise = employeePhotoUrl ? fetchImageAsDataUrl(employeePhotoUrl) : Promise.resolve(null)
+
   await applyCardBackground(doc, width, height, settings?.employeeCardBackgroundUrl ?? null)
+  const employeePhotoDataUrl = await photoDataPromise
+  const hasPhoto = Boolean(employeePhotoDataUrl)
 
   const logoUrl = settings?.logoUrl ?? null
   const applicationName = settings?.applicationName ?? 'Sistem Informasi Pegawai'
@@ -164,9 +169,45 @@ export const downloadEmployeeCard = async (employee: Employee, settings?: AppSet
       const format = getImageFormat(logoDataUrl)
       const logoWidth = isPortrait ? 18 : 20
       const logoHeight = isPortrait ? 12 : 12
-      const logoX = isPortrait ? (width - logoWidth) / 2 : 6
+      const logoX = isPortrait ? (width - logoWidth) / 2 : hasPhoto ? width - logoWidth - 6 : 6
       const logoY = isPortrait ? 6 : 6
       doc.addImage(logoDataUrl, format, logoX, logoY, logoWidth, logoHeight)
+    }
+  }
+
+  const lineHeight = isPortrait ? 6 : 5
+  let contentStartX = 7
+  let contentY = isPortrait ? 32 : 26
+  let textAreaWidth = width - contentStartX - 6
+
+  if (employeePhotoDataUrl) {
+    const format = getImageFormat(employeePhotoDataUrl)
+
+    if (isPortrait) {
+      const pixelToMm = 0.264583
+      const photoWidth = 28
+      const photoHeight = 34
+      const photoX = (width - photoWidth) / 2
+      const desiredOffset = 200 * pixelToMm
+      const maxYOffset = height - photoHeight - 6
+      const photoY = Math.min(desiredOffset, maxYOffset)
+      doc.addImage(employeePhotoDataUrl, format, photoX, photoY, photoWidth, photoHeight)
+      doc.setDrawColor(255, 255, 255)
+      doc.roundedRect(photoX - 1.5, photoY - 1.5, photoWidth + 3, photoHeight + 3, 2, 2, 'S')
+    } else {
+      const photoWidth = 26
+      const photoHeight = 36
+      const photoX = 6
+      const minTop = 16
+      const centeredY = (height - photoHeight) / 2
+      const photoY = Math.max(minTop, centeredY)
+      doc.addImage(employeePhotoDataUrl, format, photoX, photoY, photoWidth, photoHeight)
+      doc.setDrawColor(255, 255, 255)
+      doc.roundedRect(photoX - 1.5, photoY - 1.5, photoWidth + 3, photoHeight + 3, 2, 2, 'S')
+
+      contentStartX = photoX + photoWidth + 6
+      textAreaWidth = width - contentStartX - 6
+      contentY = 24
     }
   }
 
@@ -174,28 +215,25 @@ export const downloadEmployeeCard = async (employee: Employee, settings?: AppSet
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
 
-  const titleX = isPortrait ? width / 2 : 7
+  const titleX = isPortrait ? width / 2 : contentStartX
   const titleOptions = isPortrait
     ? { align: 'center' as const, maxWidth: width - 12 }
-    : { maxWidth: width - 14 }
-  doc.text(applicationName, titleX, isPortrait ? 20 : 18, titleOptions)
+    : { maxWidth: textAreaWidth }
+  const titleY = isPortrait ? 20 : 16
+  doc.text(applicationName, titleX, titleY, titleOptions)
 
   doc.setFontSize(8)
   doc.setFont('helvetica', 'normal')
-  const descriptionY = isPortrait ? 25 : 23
+  const descriptionY = isPortrait ? 25 : titleY + 5
   doc.text(applicationDescription, titleX, descriptionY, {
     ...(isPortrait ? { align: 'center' as const } : {}),
-    maxWidth: width - 14,
+    maxWidth: textAreaWidth,
   })
-
-  const contentStartX = 7
-  let contentY = isPortrait ? 32 : 29
-  const lineHeight = isPortrait ? 6 : 5
 
   frontFields.forEach((fieldKey) => {
     const field = fieldDefinitions[fieldKey]
     doc.text(`${field.label} : ${field.accessor(employee)}`, contentStartX, contentY, {
-      maxWidth: width - 14,
+      maxWidth: textAreaWidth,
     })
     contentY += lineHeight
   })
@@ -210,18 +248,19 @@ export const downloadEmployeeCard = async (employee: Employee, settings?: AppSet
   doc.setTextColor(textR, textG, textB)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9)
-  doc.text('Informasi Pegawai', contentStartX, isPortrait ? 16 : 18)
+  const backContentStartX = 7
+  doc.text('Informasi Pegawai', backContentStartX, isPortrait ? 16 : 18)
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   let backY = isPortrait ? 22 : 24
   if (backFields.length === 0) {
-    doc.text('Tidak ada informasi tambahan', contentStartX, backY)
+    doc.text('Tidak ada informasi tambahan', backContentStartX, backY)
     backY += lineHeight
   } else {
     backFields.forEach((fieldKey) => {
       const field = fieldDefinitions[fieldKey]
-      doc.text(`${field.label} : ${field.accessor(employee)}`, contentStartX, backY, {
+      doc.text(`${field.label} : ${field.accessor(employee)}`, backContentStartX, backY, {
         maxWidth: width - 14,
       })
       backY += lineHeight

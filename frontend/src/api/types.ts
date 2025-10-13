@@ -49,6 +49,7 @@ export interface Employee {
   positionId?: string | null
   position?: Position | null
   activeContract?: EmployeeActiveContract | null
+  photoUrl?: string | null
   createdAt: string
   updatedAt: string
   salarySlips?: SalarySlip[]

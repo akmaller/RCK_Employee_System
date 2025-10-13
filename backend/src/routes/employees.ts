@@ -6,12 +6,45 @@ import { authenticate } from "../middleware/auth";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
 import { Parser as Json2CsvParser } from "@json2csv/plainjs";
+import path from "path";
+import fs from "fs";
 
 const router = Router();
-const upload = multer({
+const uploadsRoot = path.resolve(process.cwd(), "uploads");
+const employeePhotoDir = path.join(uploadsRoot, "employees");
+if (!fs.existsSync(employeePhotoDir)) {
+  fs.mkdirSync(employeePhotoDir, { recursive: true });
+}
+
+const csvUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024 },
 });
+
+const photoStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    if (!fs.existsSync(employeePhotoDir)) {
+      fs.mkdirSync(employeePhotoDir, { recursive: true });
+    }
+    cb(null, employeePhotoDir);
+  },
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `${uniqueSuffix}${path.extname(file.originalname)}`);
+  },
+});
+
+const photoUpload = multer({
+  storage: photoStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+const buildPhotoUrl = (filename: string) => `/uploads/employees/${filename}`;
+
+const resolvePhotoAbsolutePath = (photoUrl: string) => {
+  const normalized = photoUrl.replace(/^\/?uploads\//, "");
+  return path.join(uploadsRoot, normalized);
+};
 
 const childSchema = z.object({
   name: z.string().min(1),
@@ -59,6 +92,27 @@ const safeParseJson = (value: string | null): unknown => {
 
 const toDateOnly = (value: Date): string =>
   value.toISOString().split("T")[0];
+
+const normalizeEmployeePayload = (body: Record<string, unknown>) => {
+  const normalized: Record<string, unknown> = { ...body };
+
+  if (typeof normalized.children === "string" && normalized.children.length > 0) {
+    try {
+      normalized.children = JSON.parse(normalized.children as string);
+    } catch {
+      normalized.children = undefined;
+    }
+  }
+
+  const optionalFields = ["email", "spouseName", "bloodType", "address"];
+  optionalFields.forEach((field) => {
+    if (normalized[field] === "") {
+      normalized[field] = undefined;
+    }
+  });
+
+  return normalized;
+};
 
 router.get("/", async (_req, res) => {
   const employees = await prisma.employee.findMany({
@@ -169,7 +223,7 @@ router.get("/export", async (_req, res) => {
 
 router.post(
   "/import",
-  upload.single("file"),
+  csvUpload.single("file"),
   async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
@@ -330,97 +384,167 @@ router.get("/:id", async (req, res) => {
   return res.json(response);
 });
 
-router.post("/", async (req, res) => {
-  const parsed = employeeSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res
-      .status(400)
-      .json({ message: "Invalid payload", errors: parsed.error.issues });
-  }
+router.post(
+  "/",
+  photoUpload.single("photo"),
+  async (req, res) => {
+    const normalizedBody = normalizeEmployeePayload(req.body);
+    const parsed = employeeSchema.safeParse(normalizedBody);
 
-  const data = parsed.data;
+    if (!parsed.success) {
+      if (req.file) {
+        fs.unlink(req.file.path, () => undefined);
+      }
+      return res
+        .status(400)
+        .json({ message: "Invalid payload", errors: parsed.error.issues });
+    }
 
-  const created = await prisma.employee.create({
-    data: {
-      fullName: data.fullName,
-      birthPlace: data.birthPlace,
-      birthDate: new Date(data.birthDate),
-      phoneNumber: data.phoneNumber,
-      email: data.email || null,
-      nationalId: data.nationalId,
-      familyCardNumber: data.familyCardNumber,
-      maritalStatus: data.maritalStatus,
-      spouseName: data.spouseName,
-      children: data.children ? JSON.stringify(data.children) : null,
-      startDate: new Date(data.startDate),
-      motherMaidenName: data.motherMaidenName,
-      bloodType: data.bloodType,
-      postalCode: data.postalCode,
-      address: data.address,
-      positionId: null,
-    },
-    include: {
-      position: true,
-    },
-  });
+    const data = parsed.data;
+    let photoUrl: string | null = null;
 
-  return res.status(201).json(created);
-});
+    if (req.file) {
+      if (!req.file.mimetype.startsWith("image/")) {
+        fs.unlink(req.file.path, () => undefined);
+        return res.status(400).json({
+          message: "Foto pegawai harus berupa file gambar (JPEG, PNG, WebP, atau GIF).",
+        });
+      }
+      photoUrl = buildPhotoUrl(req.file.filename);
+    }
 
-router.put("/:id", async (req, res) => {
+    const created = await prisma.employee.create({
+      data: {
+        fullName: data.fullName,
+        birthPlace: data.birthPlace,
+        birthDate: new Date(data.birthDate),
+        phoneNumber: data.phoneNumber,
+        email: data.email || null,
+        nationalId: data.nationalId,
+        familyCardNumber: data.familyCardNumber,
+        maritalStatus: data.maritalStatus,
+        spouseName: data.spouseName,
+        children: data.children ? JSON.stringify(data.children) : null,
+        startDate: new Date(data.startDate),
+        motherMaidenName: data.motherMaidenName,
+        bloodType: data.bloodType,
+        postalCode: data.postalCode,
+        address: data.address,
+        positionId: null,
+        photoUrl,
+      },
+      include: {
+        position: true,
+      },
+    });
+
+    return res.status(201).json(created);
+  },
+);
+
+router.put(
+  "/:id",
+  photoUpload.single("photo"),
+  async (req, res) => {
+    const { id } = req.params;
+    const normalizedBody = normalizeEmployeePayload(req.body);
+    const parsed = employeeSchema.partial().safeParse(normalizedBody);
+
+    if (!parsed.success) {
+      if (req.file) {
+        fs.unlink(req.file.path, () => undefined);
+      }
+      return res
+        .status(400)
+        .json({ message: "Invalid payload", errors: parsed.error.issues });
+    }
+
+    const existing = await prisma.employee.findUnique({ where: { id } });
+
+    if (!existing) {
+      if (req.file) {
+        fs.unlink(req.file.path, () => undefined);
+      }
+      return res.status(404).json({ message: "Employee not found" });
+    }
+
+    const data = parsed.data;
+    let photoUrl = existing.photoUrl ?? null;
+    let oldPhotoAbsolutePath: string | null = null;
+
+    if (req.file) {
+      if (!req.file.mimetype.startsWith("image/")) {
+        fs.unlink(req.file.path, () => undefined);
+        return res.status(400).json({
+          message: "Foto pegawai harus berupa file gambar (JPEG, PNG, WebP, atau GIF).",
+        });
+      }
+
+      if (photoUrl) {
+        oldPhotoAbsolutePath = resolvePhotoAbsolutePath(photoUrl);
+      }
+      photoUrl = buildPhotoUrl(req.file.filename);
+    }
+
+    const updated = await prisma.employee.update({
+      where: { id },
+      data: {
+        fullName: data.fullName ?? existing.fullName,
+        birthPlace: data.birthPlace ?? existing.birthPlace,
+        birthDate: data.birthDate ? new Date(data.birthDate) : existing.birthDate,
+        phoneNumber: data.phoneNumber ?? existing.phoneNumber,
+        email: data.email === undefined ? existing.email : data.email || null,
+        nationalId: data.nationalId ?? existing.nationalId,
+        familyCardNumber: data.familyCardNumber ?? existing.familyCardNumber,
+        maritalStatus: data.maritalStatus ?? existing.maritalStatus,
+        spouseName: data.spouseName ?? existing.spouseName,
+        children:
+          data.children === undefined
+            ? existing.children
+            : data.children
+              ? JSON.stringify(data.children)
+              : null,
+        startDate: data.startDate ? new Date(data.startDate) : existing.startDate,
+        motherMaidenName: data.motherMaidenName ?? existing.motherMaidenName,
+        bloodType: data.bloodType ?? existing.bloodType,
+        postalCode: data.postalCode ?? existing.postalCode,
+        address: data.address ?? existing.address,
+        positionId: existing.positionId,
+        photoUrl,
+      },
+      include: {
+        position: true,
+      },
+    });
+
+    if (req.file && oldPhotoAbsolutePath && fs.existsSync(oldPhotoAbsolutePath)) {
+      fs.unlink(oldPhotoAbsolutePath, () => undefined);
+    }
+
+    return res.json(updated);
+  },
+);
+
+router.delete("/:id", async (req, res) => {
   const { id } = req.params;
-  const parsed = employeeSchema.partial().safeParse(req.body);
-
-  if (!parsed.success) {
-    return res
-      .status(400)
-      .json({ message: "Invalid payload", errors: parsed.error.issues });
-  }
-
-  const existing = await prisma.employee.findUnique({ where: { id } });
+  const existing = await prisma.employee.findUnique({
+    where: { id },
+    select: { photoUrl: true },
+  });
 
   if (!existing) {
     return res.status(404).json({ message: "Employee not found" });
   }
 
-  const data = parsed.data;
-
-  const updated = await prisma.employee.update({
-    where: { id },
-    data: {
-      fullName: data.fullName ?? existing.fullName,
-      birthPlace: data.birthPlace ?? existing.birthPlace,
-      birthDate: data.birthDate ? new Date(data.birthDate) : existing.birthDate,
-      phoneNumber: data.phoneNumber ?? existing.phoneNumber,
-      email: data.email === undefined ? existing.email : data.email || null,
-      nationalId: data.nationalId ?? existing.nationalId,
-      familyCardNumber: data.familyCardNumber ?? existing.familyCardNumber,
-      maritalStatus: data.maritalStatus ?? existing.maritalStatus,
-      spouseName: data.spouseName ?? existing.spouseName,
-      children:
-        data.children === undefined
-          ? existing.children
-          : data.children
-            ? JSON.stringify(data.children)
-            : null,
-      startDate: data.startDate ? new Date(data.startDate) : existing.startDate,
-      motherMaidenName: data.motherMaidenName ?? existing.motherMaidenName,
-      bloodType: data.bloodType ?? existing.bloodType,
-      postalCode: data.postalCode ?? existing.postalCode,
-      address: data.address ?? existing.address,
-      positionId: existing.positionId,
-    },
-    include: {
-      position: true,
-    },
-  });
-
-  return res.json(updated);
-});
-
-router.delete("/:id", async (req, res) => {
-  const { id } = req.params;
   await prisma.employee.delete({ where: { id } });
+
+  if (existing.photoUrl) {
+    const absolutePath = resolvePhotoAbsolutePath(existing.photoUrl);
+    if (fs.existsSync(absolutePath)) {
+      fs.unlink(absolutePath, () => undefined);
+    }
+  }
+
   return res.status(204).send();
 });
 

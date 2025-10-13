@@ -38,6 +38,7 @@ model Employee {
   bloodType         String?
   postalCode        String
   address           String?
+  photoUrl          String?
   position          Position?         @relation(fields: [positionId], references: [id])
   positionId        String?
   contracts         Contract[]

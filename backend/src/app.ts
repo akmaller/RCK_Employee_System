@@ -11,7 +11,7 @@ import { apiRouter } from "./routes";
 export const createApp = () => {
   const app = express();
 
-  const uploadsRoot = path.resolve(__dirname, "..", "uploads");
+  const uploadsRoot = path.resolve(process.cwd(), "uploads");
   const brandingDir = path.join(uploadsRoot, "branding");
   [uploadsRoot, brandingDir].forEach((dir) => {
     if (!fs.existsSync(dir)) {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -13,6 +13,7 @@ import Stack from '@mui/material/Stack'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
+import Avatar from '@mui/material/Avatar'
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import type { Employee, EmployeeChild, MaritalStatus } from '@/api/types'
@@ -58,7 +59,7 @@ type EmployeeSchema = z.infer<typeof employeeSchema>
 export interface EmployeeFormDialogProps {
   open: boolean
   onClose: () => void
-  onSubmit: (values: EmployeeSchema) => Promise<void>
+  onSubmit: (values: EmployeeSchema, photo?: File | null) => Promise<void>
   initialData?: Employee
 }
 
@@ -77,6 +78,10 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
       children: [],
     },
   })
+
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const previewUrlRef = useRef<string | null>(null)
 
   const { fields, append, remove } = useFieldArray({ control, name: 'children' })
 
@@ -102,7 +107,46 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
     } else {
       reset({ maritalStatus: 'SINGLE', children: [] })
     }
+
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+    setPhotoFile(null)
+    setPhotoPreview(initialData?.photoUrl ?? null)
   }, [initialData, reset])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current)
+      }
+    }
+  }, [])
+
+  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+    }
+
+    const objectUrl = URL.createObjectURL(file)
+    previewUrlRef.current = objectUrl
+    setPhotoFile(file)
+    setPhotoPreview(objectUrl)
+    event.target.value = ''
+  }
+
+  const handleRemovePhoto = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+    setPhotoFile(null)
+    setPhotoPreview(initialData?.photoUrl ?? null)
+  }
 
   const maritalStatus = watch('maritalStatus') as MaritalStatus
 
@@ -111,14 +155,23 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
   }
 
   const submit = handleSubmit(async (values) => {
-    await onSubmit({
-      ...values,
-      email: values.email || undefined,
-      children: values.children?.length ? values.children : undefined,
-      birthDate: new Date(values.birthDate).toISOString(),
-      startDate: new Date(values.startDate).toISOString(),
-    })
+    await onSubmit(
+      {
+        ...values,
+        email: values.email || undefined,
+        children: values.children?.length ? values.children : undefined,
+        birthDate: new Date(values.birthDate).toISOString(),
+        startDate: new Date(values.startDate).toISOString(),
+      },
+      photoFile,
+    )
     reset()
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+    setPhotoFile(null)
+    setPhotoPreview(initialData?.photoUrl ?? null)
   })
 
   return (
@@ -127,6 +180,43 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
       <DialogContent dividers>
         <form id="employee-form" onSubmit={submit}>
           <Stack spacing={3} mt={1}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              alignItems={{ xs: 'flex-start', sm: 'center' }}
+              spacing={2}
+            >
+              <Avatar
+                src={photoPreview ?? undefined}
+                alt={watch('fullName') || 'Foto Pegawai'}
+                sx={{ width: 96, height: 96, borderRadius: 2 }}
+              >
+                {watch('fullName')?.[0]?.toUpperCase() ?? 'P'}
+              </Avatar>
+              <Stack spacing={0.75}>
+                <Button variant="outlined" component="label">
+                  {photoFile ? 'Ganti Foto' : 'Pilih Foto'}
+                  <input type="file" hidden accept="image/*" onChange={handlePhotoChange} />
+                </Button>
+                <Typography variant="caption" color="text.secondary">
+                  Format JPG, PNG, atau WebP. Ukuran maks. 5MB.
+                </Typography>
+                {photoFile ? (
+                  <Button
+                    variant="text"
+                    color="error"
+                    onClick={handleRemovePhoto}
+                    sx={{ alignSelf: 'flex-start' }}
+                  >
+                    Batalkan Foto
+                  </Button>
+                ) : photoPreview && initialData?.photoUrl ? (
+                  <Typography variant="caption" color="text.secondary">
+                    Menggunakan foto saat ini.
+                  </Typography>
+                ) : null}
+              </Stack>
+            </Stack>
+
             <Box
               display="grid"
               gridTemplateColumns={{ xs: '1fr', md: 'repeat(2, 1fr)' }}

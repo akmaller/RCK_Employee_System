@@ -49,7 +49,8 @@ export const EmployeesPage = () => {
   const employeesQuery = useQuery({ queryKey: ['employees'], queryFn: getEmployees })
 
   const createMutation = useMutation({
-    mutationFn: (payload: EmployeePayload) => createEmployee(payload),
+    mutationFn: ({ payload, photo }: { payload: EmployeePayload; photo?: File | null }) =>
+      createEmployee(payload, photo),
     onSuccess: () => {
       setFeedback({ type: 'success', message: 'Pegawai berhasil ditambahkan' })
       queryClient.invalidateQueries({ queryKey: ['employees'] })
@@ -61,8 +62,15 @@ export const EmployeesPage = () => {
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Partial<EmployeePayload> }) =>
-      updateEmployee(id, payload),
+    mutationFn: ({
+      id,
+      payload,
+      photo,
+    }: {
+      id: string
+      payload: Partial<EmployeePayload>
+      photo?: File | null
+    }) => updateEmployee(id, payload, photo),
     onSuccess: () => {
       setFeedback({ type: 'success', message: 'Data pegawai diperbarui' })
       queryClient.invalidateQueries({ queryKey: ['employees'] })
@@ -111,11 +119,11 @@ export const EmployeesPage = () => {
     setDialogOpen(true)
   }, [])
 
-  const handleSubmit = async (values: EmployeePayload) => {
+  const handleSubmit = async (values: EmployeePayload, photo?: File | null) => {
     if (editingEmployee) {
-      await updateMutation.mutateAsync({ id: editingEmployee.id, payload: values })
+      await updateMutation.mutateAsync({ id: editingEmployee.id, payload: values, photo })
     } else {
-      await createMutation.mutateAsync(values)
+      await createMutation.mutateAsync({ payload: values, photo })
     }
   }
 

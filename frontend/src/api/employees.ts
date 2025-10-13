@@ -19,6 +19,25 @@ export interface EmployeePayload {
   address?: string | null
 }
 
+const buildEmployeeFormData = (payload: Partial<EmployeePayload>, photo?: File | null) => {
+  const formData = new FormData()
+
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value === undefined || value === null) return
+    if (key === 'children' && Array.isArray(value)) {
+      formData.append(key, JSON.stringify(value))
+      return
+    }
+    formData.append(key, String(value))
+  })
+
+  if (photo) {
+    formData.append('photo', photo)
+  }
+
+  return formData
+}
+
 export const getEmployees = async (): Promise<Employee[]> => {
   const { data } = await apiClient.get<Employee[]>('/employees')
   return data
@@ -29,16 +48,23 @@ export const getEmployeeById = async (id: string): Promise<EmployeeDetail> => {
   return data
 }
 
-export const createEmployee = async (payload: EmployeePayload): Promise<Employee> => {
-  const { data } = await apiClient.post<Employee>('/employees', payload)
+export const createEmployee = async (payload: EmployeePayload, photo?: File | null): Promise<Employee> => {
+  const formData = buildEmployeeFormData(payload, photo)
+  const { data } = await apiClient.post<Employee>('/employees', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return data
 }
 
 export const updateEmployee = async (
   id: string,
   payload: Partial<EmployeePayload>,
+  photo?: File | null,
 ): Promise<Employee> => {
-  const { data } = await apiClient.put<Employee>(`/employees/${id}`, payload)
+  const formData = buildEmployeeFormData(payload, photo)
+  const { data } = await apiClient.put<Employee>(`/employees/${id}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return data
 }
 

@@ -5,6 +5,7 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
+import Box from '@mui/material/Box'
 import Divider from '@mui/material/Divider'
 import Grid from '@mui/material/Grid'
 import Chip from '@mui/material/Chip'
@@ -125,6 +126,27 @@ export const EmployeeDetailPage = () => {
         <Alert severity="warning">Data pegawai tidak ditemukan.</Alert>
       ) : (
         <Stack spacing={3}>
+          <SectionCard title="Foto Pegawai">
+            {employee.photoUrl ? (
+              <Box
+                component="img"
+                src={employee.photoUrl}
+                alt={`Foto ${employee.fullName}`}
+                sx={{
+                  width: { xs: '100%', sm: 240 },
+                  maxWidth: '100%',
+                  borderRadius: 3,
+                  objectFit: 'cover',
+                  boxShadow: (theme) => theme.shadows[3],
+                }}
+              />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                Belum ada foto pegawai yang tersimpan.
+              </Typography>
+            )}
+          </SectionCard>
+
           <SectionCard title="Informasi Pribadi">
             <InfoGrid
               items={[
