@@ -39,6 +39,17 @@ const parseSameSite = (
 
 const defaultSecure = process.env.NODE_ENV === "production";
 
+const parseOrigins = (value?: string): true | string[] => {
+  if (!value || value.trim() === "*" || value.trim() === "") {
+    return true;
+  }
+
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+};
+
 export const config = {
   port: numeric(getEnv("PORT", "4000")),
   jwtSecret: getEnv("JWT_SECRET"),
@@ -48,7 +59,7 @@ export const config = {
   },
   databaseProvider: getEnv("DATABASE_PROVIDER", "sqlite"),
   databaseUrl: getEnv("DATABASE_URL"),
-  clientOrigin: process.env.CLIENT_ORIGIN || "*",
+  clientOrigins: parseOrigins(process.env.CLIENT_ORIGIN),
   session: {
     cookieName: process.env.SESSION_COOKIE_NAME || "rck_session",
     refreshCookieName: process.env.REFRESH_COOKIE_NAME || "rck_refresh",

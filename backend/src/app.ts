@@ -25,7 +25,24 @@ export const createApp = () => {
   }));
   app.use(
     cors({
-      origin: config.clientOrigin === "*" ? true : config.clientOrigin,
+      origin: config.clientOrigins === true
+        ? true
+        : (origin, callback) => {
+            if (!origin) {
+              return callback(null, true);
+            }
+            const normalizedOrigin = origin.replace(/\/$/, "");
+            const allowedOrigins = Array.isArray(config.clientOrigins)
+              ? config.clientOrigins
+              : [];
+            const isAllowed = allowedOrigins.some(
+              (allowed) => allowed === normalizedOrigin,
+            );
+            if (isAllowed) {
+              return callback(null, true);
+            }
+            return callback(new Error("Not allowed by CORS"));
+          },
       credentials: true,
     }),
   );
