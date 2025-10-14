@@ -39,7 +39,7 @@ export const LoginPage = () => {
     try {
       setError(null)
       const response = await loginApi(values)
-      login(response)
+      login(response.user)
       const redirect = location.state?.from?.pathname ?? '/dashboard'
       navigate(redirect, { replace: true })
     } catch (err) {

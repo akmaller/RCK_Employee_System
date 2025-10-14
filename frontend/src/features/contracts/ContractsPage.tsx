@@ -16,17 +16,20 @@ import Alert from '@mui/material/Alert'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import FileDownloadIcon from '@mui/icons-material/FileDownload'
+import DeleteIcon from '@mui/icons-material/Delete'
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import dayjs from 'dayjs'
 import { getEmployees } from '@/api/employees'
-import { createContract, getContracts } from '@/api/contracts'
+import { createContract, deleteContract, getContracts } from '@/api/contracts'
 import { getPositions } from '@/api/employees'
 import type { ContractPayload } from '@/api/contracts'
 import type { Contract, Employee, Position } from '@/api/types'
-import { downloadContractPDF } from '@/utils/pdf'
+import { downloadContractPDF, downloadEmployeeDecisionPDF } from '@/utils/pdf'
 import { formatCurrency, formatDate } from '@/utils/format'
 import { handleApiError } from '@/api/client'
 import { dataGridBaseStyles, dataGridHeight, dataGridInitialState, dataGridPageSizeOptions } from '@/theme/dataGrid'
+import DescriptionIcon from '@mui/icons-material/Description'
+import { useAppSettingsQuery } from '@/hooks/useAppSettings'
 
 interface ContractFormState {
   employeeId: string
@@ -50,6 +53,8 @@ const defaultFormState: ContractFormState = {
 
 export const ContractsPage = () => {
   const queryClient = useQueryClient()
+  const appSettingsQuery = useAppSettingsQuery()
+  const settings = appSettingsQuery.data ?? null
   const [dialogOpen, setDialogOpen] = useState(false)
   const [formState, setFormState] = useState<ContractFormState>(defaultFormState)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
@@ -68,6 +73,21 @@ export const ContractsPage = () => {
     },
     onError: (error: unknown) => setFeedback({ type: 'error', message: handleApiError(error) }),
   })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteContract(id),
+    onSuccess: () => {
+      setFeedback({ type: 'success', message: 'Kontrak dihapus' })
+      queryClient.invalidateQueries({ queryKey: ['contracts'] })
+    },
+    onError: (error: unknown) => setFeedback({ type: 'error', message: handleApiError(error) }),
+  })
+
+  const handleDelete = async (id: string) => {
+    const confirmed = window.confirm('Hapus kontrak ini? Tindakan tidak dapat dibatalkan.')
+    if (!confirmed) return
+    await deleteMutation.mutateAsync(id)
+  }
 
   const handleSubmit = async () => {
     if (!formState.employeeId || !formState.positionId) {
@@ -116,15 +136,45 @@ export const ContractsPage = () => {
     {
       field: 'actions',
       headerName: 'Aksi',
-      width: 120,
+      width: 220,
       sortable: false,
       filterable: false,
       renderCell: ({ row }) => (
-        <Tooltip title="Unduh Kontrak">
-          <IconButton color="primary" onClick={() => downloadContractPDF(row)}>
-            <FileDownloadIcon />
-          </IconButton>
-        </Tooltip>
+        <Stack direction="row" spacing={1}>
+          <Tooltip title="Unduh Kontrak">
+            <IconButton
+              color="primary"
+              onClick={() => {
+                void downloadContractPDF(row, settings)
+              }}
+            >
+              <FileDownloadIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Unduh SK Pegawai">
+            <IconButton
+              color="secondary"
+              onClick={() => {
+                void downloadEmployeeDecisionPDF(row, settings)
+              }}
+            >
+              <DescriptionIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Hapus Kontrak">
+            <span>
+              <IconButton
+                color="error"
+                onClick={() => {
+                  void handleDelete(row.id)
+                }}
+                disabled={deleteMutation.isPending}
+              >
+                <DeleteIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
       ),
     },
   ]

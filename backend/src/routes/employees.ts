@@ -233,10 +233,11 @@ router.post(
 
     let records: Record<string, string>[];
     try {
-      records = parse(req.file.buffer.toString("utf-8"), {
+      records = parse(req.file.buffer, {
         columns: true,
         skip_empty_lines: true,
         trim: true,
+        bom: true,
       }) as Record<string, string>[];
     } catch (error) {
       return res.status(400).json({

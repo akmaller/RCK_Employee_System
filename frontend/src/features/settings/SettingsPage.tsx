@@ -46,6 +46,8 @@ const schema = z.object({
   applicationDescription: z.string().optional().or(z.literal('')),
   footerText: z.string().optional().or(z.literal('')),
   salarySlipSignature: z.string().optional().or(z.literal('')),
+  directorName: z.string().optional().or(z.literal('')),
+  treasurerName: z.string().optional().or(z.literal('')),
   employeeCardBackgroundUrl: z.string().url('Masukkan URL valid').optional().or(z.literal('')),
   employeeCardBackgroundBackUrl: z.string().url('Masukkan URL valid').optional().or(z.literal('')),
   employeeCardOrientation: z.enum(['LANDSCAPE', 'PORTRAIT']).optional(),
@@ -65,6 +67,8 @@ const defaultValues: SettingsFormSchema = {
   applicationDescription: '',
   footerText: '',
   salarySlipSignature: '',
+  directorName: '',
+  treasurerName: '',
   employeeCardBackgroundUrl: '',
   employeeCardBackgroundBackUrl: '',
   employeeCardOrientation: 'LANDSCAPE',
@@ -144,6 +148,8 @@ export const SettingsPage = () => {
         applicationDescription: settingsQuery.data.applicationDescription ?? '',
         footerText: settingsQuery.data.footerText ?? '',
         salarySlipSignature: settingsQuery.data.salarySlipSignature ?? '',
+        directorName: settingsQuery.data.directorName ?? '',
+        treasurerName: settingsQuery.data.treasurerName ?? '',
         employeeCardBackgroundUrl: settingsQuery.data.employeeCardBackgroundUrl ?? '',
         employeeCardBackgroundBackUrl: settingsQuery.data.employeeCardBackgroundBackUrl ?? '',
         employeeCardOrientation: settingsQuery.data.employeeCardOrientation ?? 'LANDSCAPE',
@@ -245,6 +251,8 @@ export const SettingsPage = () => {
       formData.append('applicationDescription', values.applicationDescription ?? '')
       formData.append('footerText', values.footerText ?? '')
       formData.append('salarySlipSignature', values.salarySlipSignature ?? '')
+      formData.append('directorName', values.directorName ?? '')
+      formData.append('treasurerName', values.treasurerName ?? '')
       formData.append('employeeCardBackgroundUrl', values.employeeCardBackgroundUrl ?? '')
       formData.append('employeeCardBackgroundBackUrl', values.employeeCardBackgroundBackUrl ?? '')
       const orientation = values.employeeCardOrientation ?? 'LANDSCAPE'
@@ -297,6 +305,8 @@ export const SettingsPage = () => {
         applicationDescription: updated.applicationDescription ?? '',
         footerText: updated.footerText ?? '',
         salarySlipSignature: updated.salarySlipSignature ?? '',
+        directorName: updated.directorName ?? '',
+        treasurerName: updated.treasurerName ?? '',
         employeeCardBackgroundUrl: updated.employeeCardBackgroundUrl ?? '',
         employeeCardBackgroundBackUrl: updated.employeeCardBackgroundBackUrl ?? '',
         employeeCardOrientation: updated.employeeCardOrientation ?? 'LANDSCAPE',
@@ -396,6 +406,28 @@ export const SettingsPage = () => {
                   error={Boolean(errors.footerText)}
                   helperText={errors.footerText?.message}
                 />
+
+                <Stack spacing={1.5}>
+                  <Typography variant="subtitle1" fontWeight={600}>
+                    Pejabat Penandatangan
+                  </Typography>
+                  <TextField
+                    label="Nama Direktur"
+                    placeholder="Contoh: Budi Santoso"
+                    fullWidth
+                    {...register('directorName')}
+                    error={Boolean(errors.directorName)}
+                    helperText={errors.directorName?.message}
+                  />
+                  <TextField
+                    label="Nama Bendahara"
+                    placeholder="Contoh: Siti Aminah"
+                    fullWidth
+                    {...register('treasurerName')}
+                    error={Boolean(errors.treasurerName)}
+                    helperText={errors.treasurerName?.message}
+                  />
+                </Stack>
               </Stack>
 
               <Divider />

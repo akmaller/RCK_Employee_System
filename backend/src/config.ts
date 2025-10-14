@@ -18,6 +18,27 @@ const numeric = (value: string): number => {
   return parsed;
 };
 
+const bool = (value: string | undefined, fallback: boolean): boolean => {
+  if (value === undefined) return fallback;
+  if (["true", "1", "yes"].includes(value.toLowerCase())) return true;
+  if (["false", "0", "no"].includes(value.toLowerCase())) return false;
+  return fallback;
+};
+
+const parseSameSite = (
+  value: string | undefined,
+  fallback: "lax" | "strict" | "none",
+): "lax" | "strict" | "none" => {
+  if (!value) return fallback;
+  const lowered = value.toLowerCase();
+  if (lowered === "lax" || lowered === "strict" || lowered === "none") {
+    return lowered;
+  }
+  return fallback;
+};
+
+const defaultSecure = process.env.NODE_ENV === "production";
+
 export const config = {
   port: numeric(getEnv("PORT", "4000")),
   jwtSecret: getEnv("JWT_SECRET"),
@@ -25,6 +46,21 @@ export const config = {
     username: getEnv("ADMIN_DEFAULT_USERNAME"),
     password: getEnv("ADMIN_DEFAULT_PASSWORD"),
   },
+  databaseProvider: getEnv("DATABASE_PROVIDER", "sqlite"),
   databaseUrl: getEnv("DATABASE_URL"),
   clientOrigin: process.env.CLIENT_ORIGIN || "*",
+  session: {
+    cookieName: process.env.SESSION_COOKIE_NAME || "rck_session",
+    refreshCookieName: process.env.REFRESH_COOKIE_NAME || "rck_refresh",
+    secure: bool(process.env.SESSION_COOKIE_SECURE, defaultSecure),
+    sameSite: parseSameSite(
+      process.env.SESSION_COOKIE_SAMESITE,
+      defaultSecure ? "none" : "lax",
+    ),
+    domain: process.env.SESSION_COOKIE_DOMAIN || undefined,
+    accessMaxAgeMs:
+      numeric(process.env.ACCESS_TOKEN_TTL_MINUTES || "15") * 60 * 1000,
+    refreshMaxAgeMs:
+      numeric(process.env.REFRESH_TOKEN_TTL_DAYS || "7") * 24 * 60 * 60 * 1000,
+  },
 };

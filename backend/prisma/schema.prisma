@@ -19,6 +19,7 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   contracts     Contract[] @relation("ContractSignedBy")
+  sessions      Session[]
 }
 
 model Employee {
@@ -52,6 +53,7 @@ model Position {
   id          String     @id @default(cuid())
   title       String     @unique
   description String?
+  responsibilities String?
   employees   Employee[]
   contracts   Contract[]
   createdAt   DateTime   @default(now())
@@ -91,6 +93,12 @@ model SalarySlip {
   netSalary      Int      @default(0)
   additionalInfo String?
   notes          String?
+  includeBpjsHealth Boolean @default(false)
+  includeBpjsLabor  Boolean @default(false)
+  includeTax        Boolean @default(true)
+  bpjsHealthContribution Int @default(0)
+  bpjsLaborContribution  Int @default(0)
+  pph21Withholding       Int @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
@@ -117,12 +125,27 @@ model AppSetting {
   iconUrl                   String?
   footerText                String?
   salarySlipSignature       String?
+  directorName              String?
+  treasurerName             String?
   employeeCardBackgroundUrl String?
   employeeCardBackgroundBackUrl String?
   employeeCardOrientation   CardOrientation @default(LANDSCAPE)
   employeeCardVisibleFields Json?
   updatedAt                DateTime @updatedAt
   createdAt                DateTime @default(now())
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 enum CardOrientation {

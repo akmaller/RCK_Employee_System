@@ -17,7 +17,7 @@ import Alert from '@mui/material/Alert'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import type { ReactNode } from 'react'
 import { getEmployeeById } from '@/api/employees'
-import { handleApiError } from '@/api/client'
+import { handleApiError, resolveFileUrl } from '@/api/client'
 import { formatCurrency, formatDate } from '@/utils/format'
 
 const InfoGrid = ({ items }: { items: Array<{ label: string; value: ReactNode }> }) => (
@@ -127,10 +127,10 @@ export const EmployeeDetailPage = () => {
       ) : (
         <Stack spacing={3}>
           <SectionCard title="Foto Pegawai">
-            {employee.photoUrl ? (
+            {resolveFileUrl(employee.photoUrl) ? (
               <Box
                 component="img"
-                src={employee.photoUrl}
+                src={resolveFileUrl(employee.photoUrl) ?? undefined}
                 alt={`Foto ${employee.fullName}`}
                 sx={{
                   width: { xs: '100%', sm: 240 },

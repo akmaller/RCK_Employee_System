@@ -31,12 +31,13 @@ interface PositionFormState {
   id?: string
   title: string
   description?: string
+  responsibilities?: string
 }
 
 export const PositionsPage = () => {
   const queryClient = useQueryClient()
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [formState, setFormState] = useState<PositionFormState>({ title: '', description: '' })
+  const [formState, setFormState] = useState<PositionFormState>({ title: '', description: '', responsibilities: '' })
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
   const positionsQuery = useQuery({ queryKey: ['positions'], queryFn: getPositions })
@@ -72,12 +73,17 @@ export const PositionsPage = () => {
   })
 
   const openCreateDialog = () => {
-    setFormState({ title: '', description: '' })
+    setFormState({ title: '', description: '', responsibilities: '' })
     setDialogOpen(true)
   }
 
   const openEditDialog = (position: Position) => {
-    setFormState({ id: position.id, title: position.title, description: position.description ?? '' })
+    setFormState({
+      id: position.id,
+      title: position.title,
+      description: position.description ?? '',
+      responsibilities: position.responsibilities ?? '',
+    })
     setDialogOpen(true)
   }
 
@@ -87,13 +93,18 @@ export const PositionsPage = () => {
       return
     }
 
+    const payload = {
+      title: formState.title.trim(),
+      description: formState.description?.trim() ? formState.description.trim() : undefined,
+      responsibilities: formState.responsibilities?.trim()
+        ? formState.responsibilities.trim()
+        : undefined,
+    }
+
     if (formState.id) {
-      await updateMutation.mutateAsync({
-        id: formState.id,
-        payload: { title: formState.title, description: formState.description },
-      })
+      await updateMutation.mutateAsync({ id: formState.id, payload })
     } else {
-      await createMutation.mutateAsync({ title: formState.title, description: formState.description })
+      await createMutation.mutateAsync(payload)
     }
   }
 
@@ -105,6 +116,13 @@ export const PositionsPage = () => {
       flex: 1,
       minWidth: 240,
       valueGetter: (_, row) => row.description ?? '-',
+    },
+    {
+      field: 'responsibilities',
+      headerName: 'Tugas & Tanggung Jawab',
+      flex: 1.2,
+      minWidth: 280,
+      valueGetter: (_, row) => row.responsibilities ?? '-',
     },
     {
       field: 'employees',
@@ -197,6 +215,16 @@ export const PositionsPage = () => {
               fullWidth
               multiline
               minRows={3}
+            />
+            <TextField
+              label="Tugas & Tanggung Jawab"
+              value={formState.responsibilities ?? ''}
+              onChange={(event) =>
+                setFormState((prev) => ({ ...prev, responsibilities: event.target.value }))}
+              fullWidth
+              multiline
+              minRows={4}
+              helperText="Cantumkan ringkasan tugas utama untuk jabatan ini"
             />
           </Stack>
         </DialogContent>

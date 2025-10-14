@@ -2,8 +2,8 @@ export type MaritalStatus = 'SINGLE' | 'MARRIED'
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LEAVE' | 'SICK'
 
 export interface AuthResponse {
-  token: string
   user: AuthUser
+  token?: string
 }
 
 export interface AuthUser {
@@ -17,6 +17,7 @@ export interface Position {
   id: string
   title: string
   description?: string | null
+  responsibilities?: string | null
   createdAt: string
   updatedAt: string
   _count?: {
@@ -107,9 +108,20 @@ export interface SalarySlip {
   netSalary: number
   additionalInfo: SalaryComponent[]
   notes?: string | null
+  includeBpjsHealth: boolean
+  includeBpjsLabor: boolean
+  includeTax: boolean
+  bpjsHealthContribution: number
+  bpjsLaborContribution: number
+  pph21Withholding: number
   createdAt: string
   updatedAt: string
-  employee?: Pick<Employee, 'id' | 'fullName' | 'position'>
+  employee?: {
+    id: string
+    fullName: string
+    nationalId?: string | null
+    position?: Position | null
+  }
 }
 
 export interface AttendanceRecord {

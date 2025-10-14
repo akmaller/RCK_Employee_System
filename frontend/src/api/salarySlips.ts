@@ -1,6 +1,18 @@
 import { apiClient } from './client'
 import type { PaginationQuery, SalaryComponent, SalarySlip } from './types'
 
+export interface SalarySlipImportSummary {
+  total: number
+  imported: number
+  failed: number
+  errors: Array<{ row: number; error: string }>
+}
+
+export interface SalarySlipImportResult {
+  summary: SalarySlipImportSummary
+  partial: boolean
+}
+
 export interface SalarySlipPayload {
   employeeId: string
   periodStart: string
@@ -10,6 +22,9 @@ export interface SalarySlipPayload {
   overtimePay?: number
   bonuses?: number
   deductions?: number
+  includeBpjsHealth?: boolean
+  includeBpjsLabor?: boolean
+  includeTax?: boolean
   notes?: string | null
   components?: SalaryComponent[]
 }
@@ -33,4 +48,37 @@ export const getSalarySlipById = async (id: string): Promise<SalarySlip> => {
 
 export const deleteSalarySlip = async (id: string): Promise<void> => {
   await apiClient.delete(`/salary-slips/${id}`)
+}
+
+export const exportSalarySlipsCsv = async (query?: PaginationQuery) => {
+  const response = await apiClient.get<Blob>('/salary-slips/export', {
+    params: query,
+    responseType: 'blob',
+  })
+
+  const disposition = response.headers['content-disposition']
+  let filename = `salary-slips-${query?.month ?? new Date().toISOString().slice(0, 10)}.csv`
+  if (disposition) {
+    const match = /filename="?([^"]+)"?/.exec(disposition)
+    if (match?.[1]) {
+      filename = decodeURIComponent(match[1])
+    }
+  }
+
+  return { blob: response.data, filename }
+}
+
+export const importSalarySlipsCsv = async (file: File): Promise<SalarySlipImportResult> => {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const response = await apiClient.post<SalarySlipImportSummary>('/salary-slips/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 207,
+  })
+
+  return {
+    summary: response.data,
+    partial: response.status === 207,
+  }
 }

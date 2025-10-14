@@ -77,14 +77,18 @@ export const getPositions = async (): Promise<Position[]> => {
   return data
 }
 
-export const createPosition = async (payload: { title: string; description?: string | null }) => {
+export const createPosition = async (payload: {
+  title: string
+  description?: string | null
+  responsibilities?: string | null
+}) => {
   const { data } = await apiClient.post<Position>('/positions', payload)
   return data
 }
 
 export const updatePosition = async (
   id: string,
-  payload: { title?: string; description?: string | null },
+  payload: { title?: string; description?: string | null; responsibilities?: string | null },
 ) => {
   const { data } = await apiClient.put<Position>(`/positions/${id}`, payload)
   return data

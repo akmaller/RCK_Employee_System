@@ -25,3 +25,7 @@ export const getContractById = async (id: string): Promise<Contract> => {
   const { data } = await apiClient.get<Contract>(`/contracts/${id}`)
   return data
 }
+
+export const deleteContract = async (id: string): Promise<void> => {
+  await apiClient.delete(`/contracts/${id}`)
+}

@@ -1,36 +1,67 @@
-import axios from 'axios'
+import axios, { type AxiosRequestConfig } from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
-const AUTH_STORAGE_KEY = 'rck_auth_state'
+export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
+export const API_ROOT_URL = API_BASE_URL.replace(/\/api\/?$/, '')
 
-const getStoredToken = (): string | null => {
-  try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as { token?: string }
-    return parsed.token ?? null
-  } catch (error) {
-    console.warn('Failed to read auth token from storage', error)
-    return null
+export const resolveFileUrl = (path?: string | null): string | null => {
+  if (!path) return null
+  if (/^https?:\/\//i.test(path)) {
+    return path
   }
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return `${API_ROOT_URL}${normalizedPath}`
 }
-
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
-  withCredentials: false,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
-apiClient.interceptors.request.use((config) => {
-  const token = getStoredToken()
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
+type RetriableRequestConfig = AxiosRequestConfig & {
+  _retry?: boolean
+}
+
+let refreshPromise: Promise<void> | null = null
+
+const triggerRefresh = async () => {
+  if (!refreshPromise) {
+    refreshPromise = apiClient
+      .post('/auth/refresh')
+      .then(() => undefined)
+      .finally(() => {
+        refreshPromise = null
+      })
   }
-  return config
-})
+  return refreshPromise
+}
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config as RetriableRequestConfig | undefined
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      originalRequest.url &&
+      !originalRequest.url.includes('/auth/login') &&
+      !originalRequest.url.includes('/auth/refresh')
+    ) {
+      originalRequest._retry = true
+      try {
+        await triggerRefresh()
+        return apiClient(originalRequest)
+      } catch (refreshError) {
+        return Promise.reject(refreshError)
+      }
+    }
+
+    return Promise.reject(error)
+  },
+)
 
 export const handleApiError = (error: unknown): string => {
   if (axios.isAxiosError(error)) {

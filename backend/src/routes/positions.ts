@@ -8,6 +8,7 @@ const router = Router();
 const positionSchema = z.object({
   title: z.string().min(2),
   description: z.string().optional(),
+  responsibilities: z.string().optional(),
 });
 
 router.use(authenticate());

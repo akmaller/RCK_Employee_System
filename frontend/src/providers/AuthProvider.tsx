@@ -1,14 +1,23 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import type { AuthUser } from '@/api/types'
+import { getCurrentUser, logoutSession } from '@/api/auth'
 
 interface AuthState {
-  token: string | null
   user: AuthUser | null
 }
 
 interface AuthContextValue extends AuthState {
   isAuthenticated: boolean
-  login: (payload: { token: string; user: AuthUser }) => void
+  isLoading: boolean
+  login: (user: AuthUser) => void
   logout: () => void
 }
 
@@ -19,14 +28,14 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 const loadState = (): AuthState => {
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) {
-    return { token: null, user: null }
+    return { user: null }
   }
 
   try {
     return JSON.parse(raw) as AuthState
   } catch (error) {
     console.warn('Failed to parse auth state', error)
-    return { token: null, user: null }
+    return { user: null }
   }
 }
 
@@ -36,26 +45,61 @@ const persistState = (state: AuthState) => {
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<AuthState>(() => loadState())
+  const [isLoading, setIsLoading] = useState<boolean>(true)
 
-  const login = useCallback((payload: { token: string; user: AuthUser }) => {
-    setState({ token: payload.token, user: payload.user })
-    persistState({ token: payload.token, user: payload.user })
+  useEffect(() => {
+    let active = true
+    const hydrate = async () => {
+      if (state.user) {
+        setIsLoading(false)
+        return
+      }
+      try {
+        const user = await getCurrentUser()
+        if (!active) return
+        setState({ user })
+        persistState({ user })
+      } catch {
+        if (!active) return
+        setState({ user: null })
+        localStorage.removeItem(STORAGE_KEY)
+      } finally {
+        if (active) setIsLoading(false)
+      }
+    }
+
+    void hydrate()
+
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const login = useCallback((user: AuthUser) => {
+    setState({ user })
+    persistState({ user })
+    setIsLoading(false)
   }, [])
 
   const logout = useCallback(() => {
-    setState({ token: null, user: null })
+    void logoutSession().catch((error) => {
+      console.warn('Failed to revoke session', error)
+    })
+    setState({ user: null })
     localStorage.removeItem(STORAGE_KEY)
+    setIsLoading(false)
   }, [])
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      token: state.token,
       user: state.user,
-      isAuthenticated: Boolean(state.token),
+      isAuthenticated: Boolean(state.user),
+      isLoading,
       login,
       logout,
     }),
-    [login, logout, state.token, state.user],
+    [isLoading, login, logout, state.user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

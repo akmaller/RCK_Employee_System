@@ -7,6 +7,7 @@ import path from "path";
 import fs from "fs";
 import { config } from "./config";
 import { apiRouter } from "./routes";
+import { swaggerRouter } from "./swagger";
 
 export const createApp = () => {
   const app = express();
@@ -41,6 +42,7 @@ export const createApp = () => {
 
   app.use("/uploads", express.static(uploadsRoot));
 
+  app.use("/api/docs", swaggerRouter);
   app.use("/api", apiRouter);
 
   app.use((_req, res) => {

@@ -18,6 +18,7 @@ import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import type { Employee, EmployeeChild, MaritalStatus } from '@/api/types'
 import { toInputDate } from '@/utils/format'
+import { resolveFileUrl } from '@/api/client'
 
 const employeeSchema = z
   .object({
@@ -80,7 +81,7 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
   })
 
   const [photoFile, setPhotoFile] = useState<File | null>(null)
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(resolveFileUrl(initialData?.photoUrl))
   const previewUrlRef = useRef<string | null>(null)
 
   const { fields, append, remove } = useFieldArray({ control, name: 'children' })
@@ -113,7 +114,7 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
       previewUrlRef.current = null
     }
     setPhotoFile(null)
-    setPhotoPreview(initialData?.photoUrl ?? null)
+    setPhotoPreview(resolveFileUrl(initialData?.photoUrl))
   }, [initialData, reset])
 
   useEffect(() => {
@@ -145,7 +146,7 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
       previewUrlRef.current = null
     }
     setPhotoFile(null)
-    setPhotoPreview(initialData?.photoUrl ?? null)
+    setPhotoPreview(resolveFileUrl(initialData?.photoUrl))
   }
 
   const maritalStatus = watch('maritalStatus') as MaritalStatus
@@ -171,7 +172,7 @@ export const EmployeeFormDialog = ({ open, onClose, onSubmit, initialData }: Emp
       previewUrlRef.current = null
     }
     setPhotoFile(null)
-    setPhotoPreview(initialData?.photoUrl ?? null)
+    setPhotoPreview(resolveFileUrl(initialData?.photoUrl))
   })
 
   return (

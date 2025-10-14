@@ -20,6 +20,8 @@ export interface AppSettings {
   iconUrl?: string | null
   footerText?: string | null
   salarySlipSignature?: string | null
+  directorName?: string | null
+  treasurerName?: string | null
   employeeCardBackgroundUrl?: string | null
   employeeCardBackgroundBackUrl?: string | null
   employeeCardOrientation: CardOrientation

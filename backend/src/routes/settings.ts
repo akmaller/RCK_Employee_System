@@ -53,6 +53,8 @@ const settingsSchema = z.object({
   iconUrl: z.string().url().optional().nullable().or(z.literal("")),
   footerText: z.string().optional().nullable(),
   salarySlipSignature: z.string().optional().nullable(),
+  directorName: z.string().optional().nullable(),
+  treasurerName: z.string().optional().nullable(),
   employeeCardBackgroundUrl: z.string().url().optional().nullable().or(z.literal("")),
   employeeCardBackgroundBackUrl: z.string().url().optional().nullable().or(z.literal("")),
   employeeCardOrientation: z.enum(["LANDSCAPE", "PORTRAIT"]).optional(),
@@ -152,6 +154,12 @@ router.put(
     }
     if (parsed.data.salarySlipSignature !== undefined) {
       data.salarySlipSignature = parsed.data.salarySlipSignature || null;
+    }
+    if (parsed.data.directorName !== undefined) {
+      data.directorName = parsed.data.directorName || null;
+    }
+    if (parsed.data.treasurerName !== undefined) {
+      data.treasurerName = parsed.data.treasurerName || null;
     }
     if (parsed.data.employeeCardBackgroundUrl !== undefined) {
       data.employeeCardBackgroundUrl =

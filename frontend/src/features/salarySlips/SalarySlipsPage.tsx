@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Paper from '@mui/material/Paper'
@@ -11,13 +11,21 @@ import Alert from '@mui/material/Alert'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import FileDownloadIcon from '@mui/icons-material/FileDownload'
+import CloudDownloadIcon from '@mui/icons-material/CloudDownload'
+import UploadFileIcon from '@mui/icons-material/UploadFile'
 import DeleteIcon from '@mui/icons-material/Delete'
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import dayjs from 'dayjs'
 import { downloadSalarySlipPDF } from '@/utils/pdf'
 import { formatCurrency, formatDate } from '@/utils/format'
 import { handleApiError } from '@/api/client'
-import { createSalarySlip, deleteSalarySlip, getSalarySlips } from '@/api/salarySlips'
+import {
+  createSalarySlip,
+  deleteSalarySlip,
+  exportSalarySlipsCsv,
+  getSalarySlips,
+  importSalarySlipsCsv,
+} from '@/api/salarySlips'
 import { getEmployees } from '@/api/employees'
 import type { SalarySlip } from '@/api/types'
 import { dataGridBaseStyles, dataGridHeight, dataGridInitialState, dataGridPageSizeOptions } from '@/theme/dataGrid'
@@ -26,9 +34,11 @@ import { useAppSettingsQuery } from '@/hooks/useAppSettings'
 
 export const SalarySlipsPage = () => {
   const queryClient = useQueryClient()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [selectedMonth, setSelectedMonth] = useState(dayjs().format('YYYY-MM'))
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [isExporting, setIsExporting] = useState(false)
 
   const employeesQuery = useQuery({ queryKey: ['employees'], queryFn: getEmployees })
   const slipsQuery = useQuery({
@@ -36,7 +46,7 @@ export const SalarySlipsPage = () => {
     queryFn: () => getSalarySlips({ month: selectedMonth }),
   })
   const appSettingsQuery = useAppSettingsQuery()
-  const salarySlipSignature = appSettingsQuery.data?.salarySlipSignature ?? null
+  const settings = appSettingsQuery.data ?? null
 
   const createMutation = useMutation({
     mutationFn: createSalarySlip,
@@ -57,6 +67,25 @@ export const SalarySlipsPage = () => {
     onError: (error: unknown) => setFeedback({ type: 'error', message: handleApiError(error) }),
   })
 
+  const importMutation = useMutation({
+    mutationFn: importSalarySlipsCsv,
+    onSuccess: ({ summary }) => {
+      if (summary.errors.length > 0) {
+        // eslint-disable-next-line no-console
+        console.table(summary.errors)
+      }
+      setFeedback({
+        type: summary.failed > 0 ? 'error' : 'success',
+        message:
+          summary.failed > 0
+            ? `Import selesai: ${summary.imported} dari ${summary.total} baris berhasil. Detail kegagalan tersedia di konsol.`
+            : `Import berhasil: ${summary.imported} baris.`,
+      })
+      queryClient.invalidateQueries({ queryKey: ['salary-slips', selectedMonth] })
+    },
+    onError: (error: unknown) => setFeedback({ type: 'error', message: handleApiError(error) }),
+  })
+
   const handleSubmit = async (values: SalarySlipFormSchema) => {
     await createMutation.mutateAsync({
       ...values,
@@ -64,6 +93,44 @@ export const SalarySlipsPage = () => {
       periodEnd: new Date(values.periodEnd).toISOString(),
       components: values.components,
     })
+  }
+
+  const handleExport = async () => {
+    setIsExporting(true)
+    try {
+      const { blob, filename } = await exportSalarySlipsCsv({ month: selectedMonth })
+      const blobUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = blobUrl
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(blobUrl)
+      setFeedback({ type: 'success', message: 'Export slip gaji berhasil' })
+    } catch (error) {
+      setFeedback({ type: 'error', message: handleApiError(error) })
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const handleImportButtonClick = () => {
+    fileInputRef.current?.click()
+  }
+
+  const handleImportFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const [file] = Array.from(event.target.files ?? [])
+    if (!file) {
+      return
+    }
+
+    try {
+      await importMutation.mutateAsync(file)
+    } finally {
+      // reset input agar dapat mengunggah file yang sama kembali jika diperlukan
+      event.target.value = ''
+    }
   }
 
   const columns: GridColDef<SalarySlip>[] = [
@@ -95,7 +162,12 @@ export const SalarySlipsPage = () => {
       renderCell: ({ row }) => (
         <Stack direction="row" spacing={1}>
           <Tooltip title="Unduh Slip Gaji">
-            <IconButton color="primary" onClick={() => downloadSalarySlipPDF(row, salarySlipSignature)}>
+            <IconButton
+              color="primary"
+              onClick={() => {
+                void downloadSalarySlipPDF(row, settings)
+              }}
+            >
               <FileDownloadIcon />
             </IconButton>
           </Tooltip>
@@ -141,6 +213,24 @@ export const SalarySlipsPage = () => {
             fullWidth
           />
           <Button
+            variant="outlined"
+            onClick={handleExport}
+            startIcon={<CloudDownloadIcon />}
+            disabled={isExporting}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          >
+            Export CSV
+          </Button>
+          <Button
+            variant="outlined"
+            onClick={handleImportButtonClick}
+            startIcon={<UploadFileIcon />}
+            disabled={importMutation.isPending}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          >
+            Import CSV
+          </Button>
+          <Button
             variant="contained"
             onClick={() => setDialogOpen(true)}
             sx={{ width: { xs: '100%', sm: 'auto' } }}
@@ -149,6 +239,14 @@ export const SalarySlipsPage = () => {
           </Button>
         </Stack>
       </Stack>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        hidden
+        accept=".csv"
+        onChange={handleImportFileChange}
+      />
 
       <Paper
         sx={{

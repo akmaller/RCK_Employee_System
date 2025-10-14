@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { useForm, useFieldArray, type Resolver } from 'react-hook-form'
+import { useForm, useFieldArray, Controller, type Resolver } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import Dialog from '@mui/material/Dialog'
@@ -13,6 +13,8 @@ import Stack from '@mui/material/Stack'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import Checkbox from '@mui/material/Checkbox'
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import dayjs from 'dayjs'
@@ -36,6 +38,9 @@ const salarySlipSchema = z.object({
   overtimePay: z.coerce.number().nonnegative().default(0),
   bonuses: z.coerce.number().nonnegative().default(0),
   deductions: z.coerce.number().nonnegative().default(0),
+  includeBpjsHealth: z.boolean().default(false),
+  includeBpjsLabor: z.boolean().default(false),
+  includeTax: z.boolean().default(true),
   notes: z.string().optional(),
   components: z.array(componentSchema).optional(),
 })
@@ -72,6 +77,9 @@ export const SalarySlipFormDialog = ({ open, onClose, onSubmit, employees }: Sal
       overtimePay: 0,
       bonuses: 0,
       deductions: 0,
+      includeBpjsHealth: false,
+      includeBpjsLabor: false,
+      includeTax: true,
       notes: '',
     },
   })
@@ -174,6 +182,47 @@ export const SalarySlipFormDialog = ({ open, onClose, onSubmit, employees }: Sal
                 }
               />
             </Box>
+
+            <Stack spacing={1}>
+              <Typography variant="subtitle1" fontWeight={600}>
+                Potongan Otomatis
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Aktifkan potongan otomatis untuk BPJS atau PPh 21. Sistem akan menghitung nilai sesuai regulasi yang berlaku.
+              </Typography>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <Controller
+                  name="includeTax"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControlLabel
+                      control={<Checkbox color="primary" {...field} checked={field.value} />}
+                      label="Potong PPh 21"
+                    />
+                  )}
+                />
+                <Controller
+                  name="includeBpjsHealth"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControlLabel
+                      control={<Checkbox color="primary" {...field} checked={field.value} />}
+                      label="Potong BPJS Kesehatan"
+                    />
+                  )}
+                />
+                <Controller
+                  name="includeBpjsLabor"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControlLabel
+                      control={<Checkbox color="primary" {...field} checked={field.value} />}
+                      label="Potong BPJS Ketenagakerjaan"
+                    />
+                  )}
+                />
+              </Stack>
+            </Stack>
 
             <Stack spacing={1.5}>
               <Stack direction="row" alignItems="center" justifyContent="space-between">
