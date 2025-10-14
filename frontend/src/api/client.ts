@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
-export const API_ROOT_URL = API_BASE_URL.replace(/\/api\/?$/, '')
+const API_ROOT_URL = API_BASE_URL.replace(/\/api\/?$/, '')
 
 export const resolveFileUrl = (path?: string | null): string | null => {
   if (!path) return null

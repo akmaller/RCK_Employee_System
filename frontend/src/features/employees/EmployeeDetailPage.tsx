@@ -7,7 +7,6 @@ import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
 import Box from '@mui/material/Box'
 import Divider from '@mui/material/Divider'
-import Grid from '@mui/material/Grid'
 import Chip from '@mui/material/Chip'
 import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
@@ -21,9 +20,15 @@ import { handleApiError, resolveFileUrl } from '@/api/client'
 import { formatCurrency, formatDate } from '@/utils/format'
 
 const InfoGrid = ({ items }: { items: Array<{ label: string; value: ReactNode }> }) => (
-  <Grid container spacing={2}>
+  <Box
+    sx={{
+      display: 'grid',
+      gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+      gap: 2,
+    }}
+  >
     {items.map((item) => (
-      <Grid item xs={12} sm={6} key={item.label}>
+      <Box key={item.label}>
         <Stack spacing={0.5}>
           <Typography variant="caption" color="text.secondary">
             {item.label}
@@ -32,9 +37,9 @@ const InfoGrid = ({ items }: { items: Array<{ label: string; value: ReactNode }>
             {item.value ?? '-'}
           </Typography>
         </Stack>
-      </Grid>
+      </Box>
     ))}
-  </Grid>
+  </Box>
 )
 
 const SectionCard = ({
