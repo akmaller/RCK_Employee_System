@@ -23,7 +23,7 @@ class Services:
         self.fail = None
     def stop(self):
         self.calls.append('stop')
-    def start(self):
+    def start(self, only_missing=False):
         self.calls.append('start')
     def healthy(self, sha, legacy=False, maintenance=False):
         self.calls.append(('healthy', sha, legacy, maintenance))
@@ -111,8 +111,8 @@ class DeploymentTests(unittest.TestCase):
         release = self.deployer.prepare(self.package(), NEW)
         self.services.fail = NEW
         original_start = self.services.start
-        def changed_start():
-            original_start()
+        def changed_start(**kwargs):
+            original_start(**kwargs)
             if self.services.calls.count('start') == 1:
                 c = sqlite3.connect(self.config['database']); c.execute('UPDATE sample SET value=99'); c.commit(); c.close()
         self.services.start = changed_start
@@ -184,6 +184,31 @@ class DeploymentTests(unittest.TestCase):
         self.deployer.recover()
         self.assertFalse((self.app / 'backend/.deployment-maintenance').exists())
         self.assertEqual((self.app / '.release-commit').read_text().strip(), NEW)
+    def test_early_legacy_failure_does_not_restore_a_stale_database(self):
+        backup=self.root/'before.db';self.deployer.backup_database(backup)
+        c=sqlite3.connect(self.config['database']);c.execute('UPDATE sample SET value=7');c.commit();c.close()
+        journal={'candidate':NEW,'previous':None,'old_sha':OLD,'database_backup':str(backup),'legacy_moves':[],'phase':'stopping','backup_complete':True}
+        self.deployer.recover(journal)
+        self.assertEqual(self.value(),7)
+        self.assertTrue(self.services.calls[-1][2])
+    def test_recovery_retry_never_replays_database_restoration_after_old_app_started(self):
+        release=self.deployer.prepare(self.package(),NEW)
+        failures={NEW:10,OLD:1}
+        original=self.services.healthy
+        def intermittent(sha,**kwargs):
+            if failures.get(sha,0)>0:
+                failures[sha]-=1;raise a.DeployError('Synthetic readiness failure')
+            return original(sha,**kwargs)
+        self.services.healthy=intermittent
+        with self.assertRaises(a.DeployError):self.deployer.activate(release,NEW)
+        journal=json.loads((self.deployer.state/'transaction.json').read_text())
+        self.assertTrue(journal['rollback_restored'])
+        c=sqlite3.connect(self.config['database']);c.execute('UPDATE sample SET value=9');c.commit();c.close()
+        stops=self.services.calls.count('stop')
+        self.deployer.recover()
+        self.assertEqual(self.value(),9)
+        self.assertEqual(self.services.calls.count('stop'),stops)
+        self.assertFalse((self.deployer.state/'transaction.json').exists())
     def test_retention_never_removes_active_or_legacy_release(self):
         release = self.deployer.prepare(self.package(), NEW)
         self.deployer.activate(release, NEW)

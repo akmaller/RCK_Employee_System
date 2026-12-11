@@ -68,3 +68,5 @@ Waktu total mengikuti antrean/build GitHub dan jaringan. Downtime tidak mencakup
 Folder rilis dan binding kode berada di bawah satu mount writable aplikasi. Ini diperlukan agar rename tetap atomik di dalam sandbox systemd; pemeriksaan `st_dev` saja tidak cukup bila dua path dibuat menjadi bind mount terpisah.
 
 Saat memperbaiki pengendali root, jeda penerbitan workflow sampai installer dan unit systemd yang baru terpasang. Setelah konfigurasi benar, aktifkan workflow kembali dan uji satu rilis penuh sebelum menyatakan otomatisasi aktif.
+
+Pemulihan mencatat bahwa filesystem/database sudah dipulihkan sebelum aplikasi lama dinyalakan. Bila readiness lama belum lolos, percobaan berikutnya hanya memastikan service hidup dan mengulang pemeriksaan; snapshot database tidak diputar ulang. Kegagalan sebelum kode kandidat dijalankan tidak memerlukan pemulihan database.

@@ -218,8 +218,10 @@ class Services:
             s.settimeout(.5)
             return s.connect_ex(('127.0.0.1', port)) == 0
 
-    def start(self):
-        for name in ('Pegawai_Bimata_backend', 'Pegawai_Bimata_Front'):
+    def start(self, only_missing=False):
+        for port, name in ((4040, 'Pegawai_Bimata_backend'), (5173, 'Pegawai_Bimata_Front')):
+            if only_missing and self.open_port(port):
+                continue
             command(['runuser', '-u', 'www', '--', 'env', 'PATH=' + self.node + ':/usr/bin:/bin',
                      'npm_config_cache=/www/server/nodejs/cache', 'bash', str(self.scripts / (name + '.sh'))])
 
@@ -422,37 +424,42 @@ class Deployer:
                     sync_directory(marker.parent)
                 return
             journal = json.loads(path.read_text())
-        self.services.stop()
-        current = self.base / 'current'
         moves = journal['legacy_moves']
-        if moves:
-            # First installation: restore every original path and remove newly introduced links.
-            for component, names in BINDINGS.items():
-                for name in names:
-                    p = self.app / component / name
-                    if p.is_symlink() and str(self.base / 'current') in os.readlink(p):
-                        p.unlink()
-            for src, dst in reversed(moves):
-                if Path(dst).exists():
-                    os.rename(dst, src)
-            if current.is_symlink():
-                current.unlink()
-        elif journal.get('previous'):
-            swap_link(current, journal['previous'])
-        backup = Path(journal['database_backup'])
-        if journal.get('backup_complete') and backup.is_file():
-            # A same-schema update can still modify rows during bootstrap. Restore safely.
-            target_path = Path(self.config['database'])
-            source = sqlite3.connect(backup)
-            target = sqlite3.connect(target_path)
-            try:
-                source.backup(target)
-            finally:
-                source.close()
-                target.close()
-        durable_text(self.app / '.release-commit', journal['old_sha'] + '\n', 0o644)
-        self.services.start()
-        self.services.healthy(journal['old_sha'], legacy=bool(moves), maintenance=True)
+        legacy = bool(moves) or not journal.get('previous')
+        if not journal.get('rollback_restored'):
+            self.services.stop()
+            current = self.base / 'current'
+            if moves:
+                for component, names in BINDINGS.items():
+                    for name in names:
+                        p = self.app / component / name
+                        if p.is_symlink() and str(self.base / 'current') in os.readlink(p):
+                            p.unlink()
+                for src, dst in reversed(moves):
+                    if Path(dst).exists():
+                        os.rename(dst, src)
+                if current.is_symlink():
+                    current.unlink()
+            elif journal.get('previous'):
+                swap_link(current, journal['previous'])
+            backup = Path(journal['database_backup'])
+            # Candidate code cannot write rows before the verifying/startup phase.
+            # Never replay an old database snapshot merely because legacy health failed.
+            if journal.get('phase') == 'verifying' and journal.get('backup_complete') and backup.is_file():
+                target_path = Path(self.config['database'])
+                source = sqlite3.connect(backup)
+                target = sqlite3.connect(target_path)
+                try:
+                    source.backup(target)
+                finally:
+                    source.close()
+                    target.close()
+            durable_text(self.app / '.release-commit', journal['old_sha'] + '\n', 0o644)
+            # Persist restoration BEFORE exposing the old application again.
+            journal['rollback_restored'] = True
+            atomic_json(path, journal)
+        self.services.start(only_missing=True)
+        self.services.healthy(journal['old_sha'], legacy=legacy, maintenance=True)
         (self.app / 'backend/.deployment-maintenance').unlink(missing_ok=True)
         if path.exists():
             path.unlink()
