@@ -73,7 +73,27 @@ jobs:
           name: employee-${{ github.sha }}
           path: release-output
       - name: Attest the tested production package
-        id: attest
+        id: attest1
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: release-output/employee-${{ github.sha }}.tar.gz
+      - name: Wait before attestation retry
+        if: steps.attest1.outcome == 'failure'
+        run: sleep 10
+      - name: Retry provenance service
+        id: attest2
+        if: steps.attest1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: release-output/employee-${{ github.sha }}.tar.gz
+      - name: Wait before final attestation attempt
+        if: steps.attest2.outcome == 'failure'
+        run: sleep 30
+      - name: Final provenance attempt
+        id: attest3
+        if: steps.attest2.outcome == 'failure'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: release-output/employee-${{ github.sha }}.tar.gz
@@ -82,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           COMMIT: ${{ github.sha }}
-          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          BUNDLE: ${{ steps.attest3.outputs.bundle-path || steps.attest2.outputs.bundle-path || steps.attest1.outputs.bundle-path }}
         shell: bash
         run: |
           set -euo pipefail
