@@ -21,6 +21,63 @@ def copy_code(source, dest):
     shutil.copytree(source, dest, ignore=shutil.ignore_patterns('node_modules', 'uploads', 'data', '.env', '.git', '__pycache__'))
 
 
+def prune_build_only_peers(backend):
+    """Keep the production dependency closure; optional compiler peers are not runtime dependencies."""
+    backend = Path(backend).resolve()
+    modules = backend / 'node_modules'
+    required = set()
+    queue = [backend]
+    def locate(owner, name):
+        current = owner
+        while current == backend or current.is_relative_to(backend):
+            candidate = current / 'node_modules' / name
+            if (candidate / 'package.json').is_file():
+                return candidate
+            if current == backend:
+                break
+            current = current.parent
+        return None
+    while queue:
+        owner = queue.pop()
+        data = json.loads((owner / 'package.json').read_text())
+        peers = {name: value for name, value in data.get('peerDependencies', {}).items()
+                 if not data.get('peerDependenciesMeta', {}).get(name, {}).get('optional')}
+        edges = {**data.get('dependencies', {}), **data.get('optionalDependencies', {}), **peers}
+        for name in edges:
+            package = locate(owner, name)
+            optional = name in data.get('optionalDependencies', {})
+            if package is None:
+                if optional:
+                    continue
+                raise RuntimeError('Missing production dependency: ' + name)
+            if package not in required:
+                required.add(package)
+                queue.append(package)
+    def prune(directory):
+        for path in list(directory.iterdir()):
+            if path.name.startswith('.'):
+                continue
+            if path.name.startswith('@') and path.is_dir():
+                for child in list(path.iterdir()):
+                    if child not in required:
+                        shutil.rmtree(child)
+                    elif (child / 'node_modules').is_dir():
+                        prune(child / 'node_modules')
+                if not list(path.iterdir()):
+                    path.rmdir()
+            elif path.is_dir():
+                if path not in required:
+                    shutil.rmtree(path)
+                elif (path / 'node_modules').is_dir():
+                    prune(path / 'node_modules')
+        binaries = directory / '.bin'
+        if binaries.is_dir():
+            for binary in binaries.iterdir():
+                if binary.is_symlink() and not binary.exists():
+                    binary.unlink()
+    prune(modules)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('commit')
@@ -40,6 +97,7 @@ def main():
         for name in ['package.json', 'package-lock.json']:
             shutil.copy2(ROOT / 'backend' / name, backend / name)
         run(['npm', 'ci', '--prefix', str(backend), '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'])
+        prune_build_only_peers(backend)
         shutil.copytree(ROOT / 'backend/node_modules/.prisma/client', backend / 'node_modules/.prisma/client', dirs_exist_ok=True)
         for name in ['dist', 'src', 'prisma', 'scripts']:
             copy_code(ROOT / 'backend' / name, backend / name)
