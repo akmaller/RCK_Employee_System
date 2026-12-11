@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run as root. Stops only the two employee application services before pulling GitHub.
+# Dependency rollback uses atomic directory moves; data snapshots exclude node_modules.
 set -Eeuo pipefail
 umask 077
 [[ $(id -u) == 0 ]] || { echo 'Run this script as root.' >&2; exit 1; }
@@ -74,25 +75,34 @@ STOPPED=0
 SNAPSHOT=0
 rollback() {
   code=$?
-  trap - ERR
+  [[ $code != 0 ]] || code=130
+  trap - ERR INT TERM
   set +e
   echo "Deployment failed. Restoring previous employee application." >&2
   if [[ $SNAPSHOT == 1 ]]; then
     stop_services
-    rsync -a --delete "$BACKUP/site/" "$APP/"
+    rsync -a --delete --exclude node_modules/ "$BACKUP/site/" "$APP/"
+    for component in backend frontend; do
+      if [[ -d $BACKUP/dependencies/$component-node_modules ]]; then
+        if [[ -d $APP/$component/node_modules ]]; then mv "$APP/$component/node_modules" "$BACKUP/failed-$component-node_modules"; fi
+        mv "$BACKUP/dependencies/$component-node_modules" "$APP/$component/node_modules"
+      fi
+    done
   fi
   if [[ $STOPPED == 1 ]]; then start_services; verify_services; fi
   echo "Backup: $BACKUP" >&2
   exit "$code"
 }
-trap rollback ERR
+trap rollback ERR INT TERM
 mkdir -p "$BACKUP"
 chmod 700 "$BACKUP"
 # Flag before stopping so a partially stopped service is restarted on failure.
 STOPPED=1
 stop_services
+echo 'Backing up source, configuration, database, and uploads (excluding node_modules)...'
 mkdir "$BACKUP/site"
-cp -a "$APP/." "$BACKUP/site/"
+rsync -a --info=progress2 --exclude node_modules/ "$APP/" "$BACKUP/site/"
+echo 'Application data backup completed.'
 SNAPSHOT=1
 # The production directory was originally uploaded without .git. Use a dedicated
 # Git checkout and synchronize code/builds while preserving live .env/data/uploads.
@@ -105,6 +115,7 @@ if [[ ! -d $REPO/.git ]]; then
 fi
 [[ $(runuser -u www -- git -C "$REPO" remote get-url origin) == https://github.com/akmaller/RCK_Employee_System.git ]]
 [[ -z $(runuser -u www -- git -C "$REPO" status --porcelain) ]]
+echo "Pulling reviewed release $EXPECTED..."
 runuser -u www -- git -C "$REPO" pull --ff-only origin main
 [[ $(runuser -u www -- git -C "$REPO" rev-parse HEAD) == "$EXPECTED" ]]
 # Build sequentially to limit memory usage on this server.
@@ -113,9 +124,17 @@ runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache
 runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/backend" run build
 runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/frontend" ci --no-audit --no-fund
 runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/frontend" run build
-for part in backend/src frontend/src backend/dist frontend/dist backend/node_modules frontend/node_modules; do
+for part in backend/src frontend/src backend/dist frontend/dist; do
   mkdir -p "$APP/$part"
   rsync -a --delete --exclude uploads/ "$REPO/$part/" "$APP/$part/"
+done
+echo 'Switching dependency directories (same filesystem; no full copy)...'
+mkdir -p "$BACKUP/dependencies"
+for component in backend frontend; do
+  [[ $(stat -c %d "$APP/$component") == $(stat -c %d "$BACKUP/dependencies") ]]
+  [[ $(stat -c %d "$APP/$component") == $(stat -c %d "$REPO/$component") ]]
+  if [[ -d $APP/$component/node_modules ]]; then mv "$APP/$component/node_modules" "$BACKUP/dependencies/$component-node_modules"; fi
+  mv "$REPO/$component/node_modules" "$APP/$component/node_modules"
 done
 for part in backend/prisma backend/scripts frontend/public; do
   mkdir -p "$APP/$part"
@@ -137,6 +156,6 @@ start_services
 verify_services
 printf '%s\n' "$EXPECTED" > "$APP/.release-commit"
 chmod 644 "$APP/.release-commit"
-trap - ERR
+trap - ERR INT TERM
 echo "DEPLOYED $EXPECTED"
 echo "BACKUP $BACKUP"

@@ -109,3 +109,42 @@ test('login requests 2FA before opening an authenticated session', async ({
   ).toBeVisible()
   await expect(page).toHaveURL(/\/login$/)
 })
+
+test('switching from admin to HRD does not reuse cached account permissions', async ({ page }) => {
+  let current = admin
+  let releaseAccount!: () => void
+  const accountGate = new Promise<void>(resolve => { releaseAccount = resolve })
+  let hrdListCalls = 0
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/login') {
+      current = hrd
+      return route.fulfill({ json: { user: hrd } })
+    }
+    if (path === '/api/auth/logout') return route.fulfill({ status: 204 })
+    if (path === '/api/auth/me') return route.fulfill({ json: current })
+    if (path === '/api/users/me') {
+      if (current.id === hrd.id) await accountGate
+      return route.fulfill({ json: current })
+    }
+    if (path === '/api/users') {
+      if (current.id === hrd.id) hrdListCalls++
+      return route.fulfill({ json: [admin, hrd] })
+    }
+    if (path === '/api/settings') return route.fulfill({ json: { id: 'singleton' } })
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.goto('/settings/users')
+  await expect(page.getByRole('button', { name: 'Tambah User' })).toBeVisible()
+  await page.getByRole('button', { name: 'Keluar', exact: true }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Keluar', exact: true }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByLabel(/^Username/).fill('hrd-test')
+  await page.getByLabel('Password', { exact: true }).fill('SyntheticPassword1!')
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Pengaturan User', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tambah User' })).toHaveCount(0)
+  releaseAccount()
+  await expect(page.getByRole('button', { name: 'Ubah Akun Saya' })).toBeVisible()
+  expect(hrdListCalls).toBe(0)
+})

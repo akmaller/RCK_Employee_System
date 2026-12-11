@@ -51,10 +51,10 @@ const emptyForm = {
 export default function UsersPage() {
   const { user, logout } = useAuth()
   const client = useQueryClient()
-  const me = useQuery({ queryKey: ['my-account'], queryFn: getMyAccount })
+  const me = useQuery({ queryKey: ['my-account', user?.id], queryFn: getMyAccount })
   const isAdmin = me.data?.role === 'ADMIN'
   const users = useQuery({
-    queryKey: ['users'],
+    queryKey: ['users', user?.id],
     queryFn: listUsers,
     enabled: isAdmin,
   })
@@ -151,8 +151,8 @@ export default function UsersPage() {
         setForm(emptyForm)
       }
       if (action.type !== 'setup' && action.type !== 'disable') {
-        await client.invalidateQueries({ queryKey: ['users'] })
-        await client.invalidateQueries({ queryKey: ['my-account'] })
+        await client.invalidateQueries({ queryKey: ['users', user?.id] })
+        await client.invalidateQueries({ queryKey: ['my-account', user?.id] })
       }
     } catch (err) {
       setError(handleApiError(err))

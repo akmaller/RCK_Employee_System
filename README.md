@@ -49,6 +49,7 @@ npm install
 cp .env.example .env   # sesuaikan PORT, JWT_SECRET, dsb bila perlu
 npm run db:init        # menerapkan seluruh migrasi SQLite (skip bila memakai Postgres/MySQL)
 npm run prisma:generate
+npm run db:migrate-users
 npm run dev            # server jalan di http://localhost:4000
 ```
 
@@ -236,6 +237,6 @@ Pengujian keamanan membuat database sementara dan tidak menggunakan data produks
 
 ### Pembaruan aaPanel KodeKita
 
-`ops/deploy-aapanel.sh <full-commit-hash>` dijalankan sebagai root untuk konfigurasi server yang sudah diverifikasi: `/www/wwwroot/pegawai_bimata`, service `Pegawai_Bimata_backend` dan `Pegawai_Bimata_Front`. Script menghentikan kedua service sebelum clone/pull GitHub, membuat backup lengkap di direktori root, memverifikasi commit, membangun aplikasi, menerapkan migrasi tambahan, lalu memulai dan memeriksa service. Jika gagal, script mengembalikan snapshot sebelumnya.
+`ops/deploy-aapanel.sh <full-commit-hash>` dijalankan sebagai root untuk konfigurasi server yang sudah diverifikasi: `/www/wwwroot/pegawai_bimata`, service `Pegawai_Bimata_backend` dan `Pegawai_Bimata_Front`. Script menghentikan kedua service sebelum clone/pull GitHub, membuat backup kode/data/config di direktori root serta menyimpan dependency lama melalui pemindahan direktori, memverifikasi commit, membangun aplikasi, menerapkan migrasi tambahan, lalu memulai dan memeriksa service. Jika gagal, script mengembalikan snapshot sebelumnya.
 
 Karena folder produksi awalnya tidak memiliki `.git`, checkout Git berada di `/www/releases/rck-employee/repo`. Script mempertahankan `.env`, database, dan unggahan produksi saat menyinkronkan kode/build. Konfigurasi reverse proxy aaPanel yang sudah diperbaiki tetap digunakan. Script tidak mengubah hak sudo akun SSH.
