@@ -115,14 +115,27 @@ if [[ ! -d $REPO/.git ]]; then
 fi
 [[ $(runuser -u www -- git -C "$REPO" remote get-url origin) == https://github.com/akmaller/RCK_Employee_System.git ]]
 [[ -z $(runuser -u www -- git -C "$REPO" status --porcelain) ]]
+PREVIOUS=$(runuser -u www -- git -C "$REPO" rev-parse HEAD)
+LIVE_RELEASE=$(cat "$APP/.release-commit" 2>/dev/null || true)
 echo "Pulling reviewed release $EXPECTED..."
 runuser -u www -- git -C "$REPO" pull --ff-only origin main
 [[ $(runuser -u www -- git -C "$REPO" rev-parse HEAD) == "$EXPECTED" ]]
 # Build sequentially to limit memory usage on this server.
 install -d -m 700 -o www -g www "$CACHE"
-runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/backend" ci --no-audit --no-fund
-runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/backend" run build
-runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/frontend" ci --no-audit --no-fund
+BACKEND_REUSED=0
+for component in backend frontend; do
+  if [[ $PREVIOUS == "$LIVE_RELEASE" && -d $REPO/$component/node_modules ]] && runuser -u www -- git -C "$REPO" diff --quiet "$PREVIOUS" HEAD -- "$component/package.json" "$component/package-lock.json"; then
+    echo "Reusing unchanged $component dependencies."
+    [[ $component != backend ]] || BACKEND_REUSED=1
+  else
+    runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/$component" ci --no-audit --no-fund
+  fi
+done
+if [[ $BACKEND_REUSED == 1 && -d $REPO/backend/dist ]] && runuser -u www -- git -C "$REPO" diff --quiet "$PREVIOUS" HEAD -- backend/src backend/prisma backend/scripts backend/tsconfig.json; then
+  echo 'Reusing unchanged backend build.'
+else
+  runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/backend" run build
+fi
 runuser -u www -- env PATH="$PATH" NODE_OPTIONS="$NODE_OPTIONS" npm_config_cache="$CACHE" npm --prefix "$REPO/frontend" run build
 for part in backend/src frontend/src backend/dist frontend/dist; do
   mkdir -p "$APP/$part"
