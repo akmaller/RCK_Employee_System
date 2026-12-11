@@ -359,7 +359,7 @@ class Deployer:
             journal['backup_complete'] = True
             atomic_json(journal_path, journal)
             if previous is None:
-                legacy = self.base / 'legacy' / ('initial-' + old_sha)
+                legacy = self.base / 'legacy' / ('initial-' + old_sha + '-' + str(time.time_ns()))
                 legacy.mkdir(parents=True, exist_ok=False)
                 for component, names in BINDINGS.items():
                     (legacy / component).mkdir()
@@ -580,7 +580,7 @@ def main():
             return
         except Exception as error:
             print(type(error).__name__ + ': ' + str(error), flush=True)
-            deployer.status('error', reason=str(error) if isinstance(error, DeployError) else 'Network or system operation failed; see service journal')
+            deployer.status('error', reason=str(error) if isinstance(error, DeployError) else 'System operation failed (errno %s); see service journal' % error.errno if isinstance(error, OSError) else 'Network or system operation failed; see service journal')
         if args.once:
             return
         time.sleep(120)

@@ -103,7 +103,7 @@ class DeploymentTests(unittest.TestCase):
         self.deployer.activate(release, NEW)
         self.assertEqual((self.app / '.release-commit').read_text().strip(), NEW)
         self.assertTrue((self.app / 'backend/dist').is_symlink())
-        legacy = self.deployer.base / 'legacy' / ('initial-' + OLD)
+        legacy = next((self.deployer.base / 'legacy').glob('initial-' + OLD + '-*'))
         self.assertEqual((legacy / 'backend/node_modules').stat().st_ino, inode)
         self.assertFalse((self.app / 'backend/.deployment-maintenance').exists())
         self.assertFalse((self.deployer.state / 'transaction.json').exists())
@@ -192,7 +192,7 @@ class DeploymentTests(unittest.TestCase):
             p.mkdir()
         self.deployer.prune()
         self.assertTrue(release.is_dir())
-        self.assertTrue((self.deployer.base / 'legacy' / ('initial-' + OLD)).is_dir())
+        self.assertTrue(list((self.deployer.base / 'legacy').glob('initial-' + OLD + '-*')))
 
 class ArchiveTests(unittest.TestCase):
     def check_bad(self, entries):

@@ -21,7 +21,8 @@ ProtectControlGroups=true
 RestrictSUIDSGID=true
 RestrictRealtime=true
 PrivateTmp=true
-ReadWritePaths=/www/releases/rck-employee /www/wwwroot/pegawai_bimata /www/server/nodejs/vhost/pids /www/wwwlogs/nodejs /www/server/nodejs/cache
+# Keep live code and release storage under one writable mount for atomic rename.
+ReadWritePaths=/www/wwwroot/pegawai_bimata /www/server/nodejs/vhost/pids /www/wwwlogs/nodejs /www/server/nodejs/cache
 StateDirectory=rck-employee-autodeploy
 StateDirectoryMode=0700
 Environment=PYTHONUNBUFFERED=1

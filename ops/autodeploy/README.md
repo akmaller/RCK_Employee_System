@@ -61,6 +61,8 @@ python3 /usr/local/lib/rck-employee-autodeploy/agent.py --rollback FULL_PREVIOUS
 # Biarkan poller berhenti sampai main diperbaiki agar versi yang dibatalkan tidak dipasang lagi.
 ```
 
-Paket ada di `/www/releases/rck-employee/releases/<sha>` dan pointer atomik `/www/releases/rck-employee/current`. Snapshot database/journal privat berada di `/var/lib/rck-employee-autodeploy`. Versi awal sebelum pengendali dipasang disimpan lewat rename dalam folder `legacy`; rollback pemasangan pertama sudah ditangani otomatis bila aktivasi gagal.
+Paket ada di `/www/wwwroot/pegawai_bimata/.deploy/releases/<sha>` dan pointer atomik `/www/wwwroot/pegawai_bimata/.deploy/current`. Snapshot database/journal privat berada di `/var/lib/rck-employee-autodeploy`. Versi awal sebelum pengendali dipasang disimpan lewat rename dalam folder `legacy`; rollback pemasangan pertama sudah ditangani otomatis bila aktivasi gagal.
 
 Waktu total mengikuti antrean/build GitHub dan jaringan. Downtime tidak mencakup download, ekstraksi, atau build; durasinya bergantung pada shutdown, backup SQLite, startup, dan readiness. Klaim waktu nyata harus diperoleh dari uji rollout, bukan perkiraan.
+
+Folder rilis dan binding kode berada di bawah satu mount writable aplikasi. Ini diperlukan agar rename tetap atomik di dalam sandbox systemd; pemeriksaan `st_dev` saja tidak cukup bila dua path dibuat menjadi bind mount terpisah.

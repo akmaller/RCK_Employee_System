@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 umask 077
 [[ $(id -u) == 0 ]] || { echo 'Run this script as root.' >&2; exit 1; }
-[[ ! -L /www/releases/rck-employee/current ]] || { echo 'Verified auto-deploy is active. Use its pause/status/rollback procedure instead of this legacy deploy script.' >&2; exit 1; }
+[[ ! -f /etc/rck-employee-autodeploy/config.json ]] || { echo 'Verified auto-deploy is active. Use its pause/status/rollback procedure instead of this legacy deploy script.' >&2; exit 1; }
 EXPECTED=${1:?Pass the full reviewed Git commit hash}
 [[ $EXPECTED =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid commit hash'; exit 1; }
 APP=/www/wwwroot/pegawai_bimata

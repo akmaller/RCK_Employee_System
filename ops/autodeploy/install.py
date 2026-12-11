@@ -16,7 +16,7 @@ import tarfile
 import urllib.request
 
 APP = Path('/www/wwwroot/pegawai_bimata')
-BASE = Path('/www/releases/rck-employee')
+BASE = APP / '.deploy'
 LIB = Path('/usr/local/lib/rck-employee-autodeploy')
 STATE = Path('/var/lib/rck-employee-autodeploy')
 CONFIG = Path('/etc/rck-employee-autodeploy')
@@ -55,6 +55,11 @@ for directory in [BASE, LIB, STATE, CONFIG]:
     directory.chmod(0o750 if directory == BASE else 0o700)
     os.chown(directory, 0, grp.getgrnam('www').gr_gid if directory == BASE else 0)
 assert BASE.stat().st_dev == APP.stat().st_dev, 'Atomic switching requires one filesystem'
+config_file = CONFIG / 'config.json'
+existing_config = json.loads(config_file.read_text()) if config_file.exists() else None
+if existing_config and existing_config.get('base') != str(BASE):
+    if (APP / 'backend/dist').is_symlink() or (APP / 'frontend/dist').is_symlink():
+        raise SystemExit('An active managed layout needs reviewed relocation; no changes were made')
 active = subprocess.run(['systemctl', 'is-active', '--quiet', 'rck-employee-autodeploy.service']).returncode == 0
 if active:
     subprocess.run(['systemctl', 'stop', 'rck-employee-autodeploy.service'], check=True)
@@ -75,12 +80,16 @@ if not (LIB / 'gh').exists():
 assert '2.107.0' in subprocess.check_output([str(LIB / 'gh'), '--version'], text=True)
 shutil.copyfile(SOURCE / 'agent.py', LIB / 'agent.py')
 (LIB / 'agent.py').chmod(0o700)
-config_file = CONFIG / 'config.json'
 if not config_file.exists():
     schema = hashlib.sha256((APP / 'backend/prisma/schema.prisma').read_bytes()).hexdigest()
     config_file.write_text(json.dumps({'app': str(APP), 'base': str(BASE), 'state': str(STATE),
         'database': str(database), 'node_bin': NODE, 'gh': str(LIB / 'gh'),
         'repository_id': 1074859468, 'approved_schema_sha256': schema}, indent=2) + '\n')
+    config_file.chmod(0o600)
+elif existing_config.get('base') != str(BASE):
+    # Recover the first-install layout after namespace/cross-mount activation failed.
+    existing_config['base'] = str(BASE)
+    config_file.write_text(json.dumps(existing_config, indent=2) + '\n')
     config_file.chmod(0o600)
 # Protect managed bindings; persistent application data stays writable by www.
 uid = pwd.getpwnam('www').pw_uid
