@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { verifyAccessToken, type JwtPayload } from "../utils/token";
+import { prisma } from "../lib/prisma";
 import { config } from "../config";
 
 export type AuthenticatedRequest = Request & {
@@ -7,7 +8,7 @@ export type AuthenticatedRequest = Request & {
 };
 
 export const authenticate =
-  () => (req: Request, res: Response, next: NextFunction) => {
+  () => async (req: Request, res: Response, next: NextFunction) => {
     try {
       const authorization = req.headers.authorization;
       const bearerToken =
@@ -24,7 +25,11 @@ export const authenticate =
       }
 
       const payload = verifyAccessToken(token);
-      (req as AuthenticatedRequest).user = payload;
+      const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, username: true, role: true, authVersion: true } });
+      if (!user || user.authVersion !== (payload.authVersion ?? 0)) {
+        return res.status(401).json({ message: "Sesi berakhir. Silakan masuk kembali." });
+      }
+      (req as AuthenticatedRequest).user = { ...payload, username: user.username, role: user.role };
       return next();
     } catch (error) {
       return res.status(401).json({ message: "Invalid token" });

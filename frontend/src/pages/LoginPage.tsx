@@ -19,6 +19,7 @@ import { handleApiError } from '@/api/client'
 
 const loginSchema = z.object({
   username: z.string().min(3, 'Username wajib diisi'),
+  code: z.string().optional(),
   password: z.string().min(3, 'Password wajib diisi'),
 })
 
@@ -30,6 +31,7 @@ export const LoginPage = () => {
   const navigate = useNavigate()
   const location = useLocation() as { state?: { from?: Location } }
   const { login } = useAuth()
+  const [needsTwoFactor, setNeedsTwoFactor] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const {
     register,
@@ -40,7 +42,11 @@ export const LoginPage = () => {
   const onSubmit = handleSubmit(async (values) => {
     try {
       setError(null)
-      await loginApi(values)
+      const response = await loginApi(values)
+      if ('requiresTwoFactor' in response) {
+        setNeedsTwoFactor(true)
+        return
+      }
 
       let user
       try {
@@ -193,6 +199,7 @@ export const LoginPage = () => {
                     ),
                   }}
                 />
+                {needsTwoFactor && <TextField label="Kode authenticator atau kode pemulihan" autoComplete="one-time-code" autoFocus fullWidth {...register('code')} />}
                 <Button type="submit" variant="contained" disabled={isSubmitting} sx={{ alignSelf: 'flex-start', minWidth: 140 }}>
                   {isSubmitting ? 'Memproses...' : 'Masuk'}
                 </Button>

@@ -3,11 +3,12 @@ import type { AuthResponse, AuthUser } from './types'
 
 export interface LoginPayload {
   username: string
+  code?: string
   password: string
 }
 
-export const login = async (payload: LoginPayload): Promise<AuthResponse> => {
-  const { data } = await apiClient.post<AuthResponse>('/auth/login', payload)
+export const login = async (payload: LoginPayload): Promise<AuthResponse | { requiresTwoFactor: true }> => {
+  const { data } = await apiClient.post<AuthResponse | { requiresTwoFactor: true }>('/auth/login', payload)
   return data
 }
 

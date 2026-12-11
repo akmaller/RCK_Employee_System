@@ -5,14 +5,13 @@ export const createSession = async (
   userId: string,
   refreshToken: string,
   expiresAt: Date,
+  authVersion: number,
 ) => {
   const tokenHash = hashToken(refreshToken);
-  return prisma.session.create({
-    data: {
-      userId,
-      tokenHash,
-      expiresAt,
-    },
+  return prisma.$transaction(async tx => {
+    const current = await tx.user.findUnique({ where: { id: userId } });
+    if (!current || current.authVersion !== authVersion) return null;
+    return tx.session.create({ data: { userId, tokenHash, expiresAt } });
   });
 };
 

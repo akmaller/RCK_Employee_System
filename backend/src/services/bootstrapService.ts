@@ -4,13 +4,8 @@ import { config } from "../config";
 import { hashPassword } from "../utils/password";
 
 export const ensureDefaultAdmin = async (): Promise<void> => {
-  const existing = await prisma.user.findUnique({
-    where: { username: config.admin.username },
-  });
-
-  if (existing) {
-    return;
-  }
+  // Bootstrap only an empty installation; never recreate a renamed/deleted account.
+  if (await prisma.user.count() > 0) return;
 
   const passwordHash = await hashPassword(config.admin.password);
   await prisma.user.create({

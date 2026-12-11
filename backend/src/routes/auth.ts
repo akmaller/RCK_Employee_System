@@ -2,6 +2,7 @@ import type { CookieOptions, Request, Response } from "express";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
+import { loginLimiter, verifySecondFactor, publicUserSelect } from "../services/accountSecurity";
 import { verifyPassword } from "../utils/password";
 import { authenticate, type AuthenticatedRequest } from "../middleware/auth";
 import { config } from "../config";
@@ -21,7 +22,8 @@ const router = Router();
 
 const loginSchema = z.object({
   username: z.string().min(3),
-  password: z.string().min(3),
+  password: z.string().min(3).max(72),
+  code: z.string().max(40).optional(),
 });
 
 const baseCookieOptions: CookieOptions = {
@@ -67,7 +69,8 @@ const extractRefreshToken = (req: Request): string | undefined => {
   );
 };
 
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   const parsed = loginSchema.safeParse(req.body);
 
   if (!parsed.success) {
@@ -89,15 +92,24 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ message: "Invalid username or password" });
   }
 
+  if (user.twoFactorEnabled) {
+    if (!parsed.data.code) return res.json({ requiresTwoFactor: true });
+    if (!await verifySecondFactor(user, parsed.data.code)) {
+      return res.status(401).json({ message: "Kode 2FA tidak valid atau sudah digunakan." });
+    }
+  }
+
   const accessToken = signAccessToken({
     sub: user.id,
     username: user.username,
     role: user.role,
+    authVersion: user.authVersion,
   });
 
   const refreshToken = generateRefreshToken();
   const refreshExpiresAt = new Date(Date.now() + config.session.refreshMaxAgeMs);
-  await createSession(user.id, refreshToken, refreshExpiresAt);
+  const session = await createSession(user.id, refreshToken, refreshExpiresAt, user.authVersion);
+  if (!session) return res.status(401).json({ message: "Akun berubah. Silakan masuk kembali." });
 
   setAuthCookies(res, accessToken, refreshToken);
 
@@ -107,6 +119,8 @@ router.post("/login", async (req, res) => {
       username: user.username,
       fullName: user.fullName,
       role: user.role,
+      email: user.email,
+      twoFactorEnabled: user.twoFactorEnabled,
     },
   });
 });
@@ -128,12 +142,7 @@ router.get("/me", authenticate(), async (req, res) => {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: {
-      id: true,
-      username: true,
-      fullName: true,
-      role: true,
-    },
+    select: publicUserSelect,
   });
 
   if (!user) {
@@ -165,12 +174,7 @@ router.post("/refresh", async (req, res) => {
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: {
-      id: true,
-      username: true,
-      fullName: true,
-      role: true,
-    },
+    select: { ...publicUserSelect, authVersion: true },
   });
 
   if (!user) {
@@ -183,6 +187,7 @@ router.post("/refresh", async (req, res) => {
     sub: user.id,
     username: user.username,
     role: user.role,
+    authVersion: user.authVersion,
   });
 
   const newRefreshToken = generateRefreshToken();
@@ -191,7 +196,8 @@ router.post("/refresh", async (req, res) => {
 
   setAuthCookies(res, accessToken, newRefreshToken);
 
-  return res.json({ user });
+  const { authVersion: _version, ...safeUser } = user;
+  return res.json({ user: safeUser });
 });
 
 export const authRouter = router;

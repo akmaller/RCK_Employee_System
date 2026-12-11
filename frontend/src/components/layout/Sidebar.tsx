@@ -20,6 +20,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import TimerIcon from '@mui/icons-material/Timer'
 import DashboardIcon from '@mui/icons-material/Dashboard'
 import GroupAddIcon from '@mui/icons-material/GroupAdd'
+import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'
 import SettingsIcon from '@mui/icons-material/Settings'
 import LogoutIcon from '@mui/icons-material/Logout'
 import LightModeIcon from '@mui/icons-material/LightMode'
@@ -81,6 +82,7 @@ const menuItems = [
     icon: <SettingsIcon fontSize="small" />,
     path: '/settings',
   },
+  { label: 'Pengaturan User', icon: <ManageAccountsIcon fontSize="small" />, path: '/settings/users' },
 ]
 
 export const Sidebar = ({
@@ -101,7 +103,7 @@ export const Sidebar = ({
   const navigate = useNavigate()
 
   const activePath = useMemo(() => {
-    const match = menuItems.find((item) => location.pathname.startsWith(item.path))
+    const match = [...menuItems].sort((a, b) => b.path.length - a.path.length).find((item) => location.pathname.startsWith(item.path))
     return match?.path ?? '/dashboard'
   }, [location.pathname])
 
@@ -325,7 +327,7 @@ export const Sidebar = ({
                   onClick={() => handleNavigate(item.path)}
                   sx={{
                     position: 'relative',
-                    px: collapsed ? 1 : 1.35,
+                    px: collapsed ? 1 : item.path === '/settings/users' ? 3 : 1.35,
                     py: 0.95,
                     minHeight: 40,
                     justifyContent: collapsed ? 'center' : 'flex-start',

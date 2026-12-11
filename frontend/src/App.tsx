@@ -7,6 +7,7 @@ import PositionsPage from '@/features/positions/PositionsPage'
 import ContractsPage from '@/features/contracts/ContractsPage'
 import SalarySlipsPage from '@/features/salarySlips/SalarySlipsPage'
 import AttendancePage from '@/features/attendance/AttendancePage'
+import UsersPage from '@/features/settings/UsersPage'
 import SettingsPage from '@/features/settings/SettingsPage'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import AppLayout from '@/components/layout/AppLayout'
@@ -26,6 +27,7 @@ export const App = () => {
           <Route path="/contracts" element={<ContractsPage />} />
           <Route path="/salary-slips" element={<SalarySlipsPage />} />
           <Route path="/attendance" element={<AttendancePage />} />
+          <Route path="/settings/users" element={<UsersPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import TextField from '@mui/material/TextField'
@@ -24,15 +24,13 @@ import SectionPanel from '@/components/ui/SectionPanel'
 import FormSection from '@/components/ui/FormSection'
 import LoadingState from '@/components/ui/LoadingState'
 import ConfirmationDialog from '@/components/ui/ConfirmationDialog'
-import { useAppSettings, SETTINGS_QUERY_KEY } from '@/hooks/useAppSettings'
+import { useAppSettings } from '@/hooks/useAppSettings'
 import { useNotifier } from '@/hooks/useNotifier'
 import { handleApiError } from '@/api/client'
 import type { CardOrientation, EmployeeCardFieldKey } from '@/api/settings'
 import {
   exportDatabase,
   importDatabase,
-  updateAdminAccount,
-  type AdminAccountPayload,
 } from '@/api/settings'
 
 const FIELD_OPTIONS: Array<{ value: EmployeeCardFieldKey; label: string }> = [
@@ -109,7 +107,6 @@ const useObjectUrl = (file: File | null) => {
 }
 
 export const SettingsPage = () => {
-  const queryClient = useQueryClient()
   const { settingsQuery, updateMutation } = useAppSettings()
   const notifier = useNotifier()
 
@@ -192,19 +189,8 @@ export const SettingsPage = () => {
     }
   }, [settingsQuery.data, reset])
 
-  const [adminUsername, setAdminUsername] = useState('')
-  const [adminFullName, setAdminFullName] = useState('')
-  const [adminPassword, setAdminPassword] = useState('')
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null)
-  const adminAccount = settingsQuery.data?.adminAccount ?? null
-
-  useEffect(() => {
-    if (adminAccount) {
-      setAdminUsername(adminAccount.username ?? '')
-      setAdminFullName(adminAccount.fullName ?? '')
-      setAdminPassword('')
-    }
-  }, [adminAccount])
+  const adminUsername = settingsQuery.data?.adminAccount?.username ?? ''
 
   const queryError = settingsQuery.error
   const loading = settingsQuery.isLoading
@@ -368,23 +354,6 @@ export const SettingsPage = () => {
     removeBackgroundFront ||
     removeBackgroundBack
 
-  const adminMutation = useMutation({
-    mutationFn: (payload: AdminAccountPayload) => updateAdminAccount(payload),
-    onSuccess: (data) => {
-      notifier.success(data.message)
-      queryClient.setQueryData(SETTINGS_QUERY_KEY, (previous: unknown) => {
-        if (!previous || typeof previous !== 'object') return previous
-        return Array.isArray(previous)
-          ? previous
-          : { ...(previous as Record<string, unknown>), adminAccount: data.adminAccount }
-      })
-      setAdminPassword('')
-    },
-    onError: (error) => {
-      notifier.error(handleApiError(error))
-    },
-  })
-
   const exportMutation = useMutation({
     mutationFn: exportDatabase,
     onSuccess: (blob) => {
@@ -427,17 +396,6 @@ export const SettingsPage = () => {
     if (!file) return
     setPendingImportFile(file)
     event.target.value = ''
-  }
-
-  const handleAdminSubmit = () => {
-    const payload: AdminAccountPayload = {
-      username: adminUsername.trim(),
-      fullName: adminFullName.trim() ? adminFullName.trim() : undefined,
-    }
-    if (adminPassword.trim()) {
-      payload.password = adminPassword.trim()
-    }
-    adminMutation.mutate(payload)
   }
 
   return (
@@ -733,40 +691,8 @@ export const SettingsPage = () => {
             }}
           >
             <Stack spacing={3}>
-              <SectionPanel
-                title="Keamanan Admin"
-                description="Perbarui kredensial admin aktif dari panel yang lebih ringkas."
-              >
-                <Stack spacing={2}>
-                  <TextField
-                    label="Username Admin"
-                    value={adminUsername}
-                    onChange={(event) => setAdminUsername(event.target.value)}
-                    fullWidth
-                  />
-                  <TextField
-                    label="Nama Lengkap"
-                    value={adminFullName}
-                    onChange={(event) => setAdminFullName(event.target.value)}
-                    fullWidth
-                  />
-                  <TextField
-                    label="Password Baru"
-                    type="password"
-                    value={adminPassword}
-                    onChange={(event) => setAdminPassword(event.target.value)}
-                    helperText="Kosongkan jika tidak ingin mengubah password."
-                    fullWidth
-                  />
-                  <Button
-                    variant="contained"
-                    onClick={handleAdminSubmit}
-                    disabled={!adminUsername.trim() || adminMutation.isPending}
-                    startIcon={adminMutation.isPending ? <CircularProgress size={18} /> : undefined}
-                  >
-                    {adminMutation.isPending ? 'Menyimpan...' : 'Simpan Kredensial'}
-                  </Button>
-                </Stack>
+              <SectionPanel title="Pengaturan User" description="Kelola akun login, email, password, dan autentikasi dua faktor.">
+                <Button variant="outlined" href="/settings/users">Buka Pengaturan User</Button>
               </SectionPanel>
 
               <SectionPanel

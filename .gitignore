@@ -42,3 +42,6 @@ frontend/playwright-report/
 frontend/test-results/
 backend/playwright-report/
 backend/test-results/
+
+# SQLite journal files and local 2FA/test artifacts
+backend/data/*.db-*

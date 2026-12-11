@@ -206,3 +206,36 @@ Contoh `.env.example` tersedia di masing-masing folder. Jangan commit berkas `.e
 ## Lisensi
 
 Proyek ini dibuat khusus untuk kebutuhan internal RCK. Silakan modifikasi sesuai kebutuhan organisasi.
+
+## Pengaturan User dan 2FA
+
+Buka **Pengaturan → Pengaturan User**. Admin dapat membuat, mengubah, dan menghapus akun login. HRD dapat mengubah akun dan mengatur 2FA miliknya sendiri. Username dan email harus unik; email akun lama boleh kosong. Password baru minimal 10 karakter dan maksimal 72 byte.
+
+Setiap perubahan akun meminta password user yang sedang login, ditambah kode 2FA jika aktif. Perubahan akun mencabut seluruh sesi target. Akun yang sedang dipakai tidak dapat dihapus dan admin terakhir tidak dapat dihapus atau diubah menjadi HRD. Penghapusan akun login mempertahankan data pegawai/kontrak; relasi penandatangan user menjadi kosong.
+
+2FA menggunakan TOTP melalui aplikasi authenticator. Pindai QR atau masukkan kunci secara manual, lalu verifikasi kode sebelum aktivasi. Simpan delapan kode pemulihan yang ditampilkan sekali; setiap kode hanya bisa digunakan sekali. Aktivasi dan penonaktifan 2FA mengakhiri seluruh sesi sehingga user harus masuk kembali. Admin tidak dapat menonaktifkan faktor user lain melalui pengaturan user.
+
+Secret TOTP disimpan dengan enkripsi AES-256-GCM. `TWO_FACTOR_ENCRYPTION_KEY` opsional; jika tidak diisi, kunci diturunkan dari `JWT_SECRET`. Pertahankan kunci tersebut selama 2FA masih digunakan dan sertakan konfigurasi rahasia dalam backup server yang terlindungi. Email digunakan sebagai informasi akun, bukan pengiriman OTP atau reset password.
+
+Untuk database SQLite yang sudah berisi data, backup dahulu, hentikan backend, lalu jalankan `npm run db:migrate-users` dari folder `backend` setelah dependencies dan Prisma client diperbarui. Migrasi ini menambah kolom secara idempoten dan tidak mengulang migrasi historis. Jangan menjalankan `db:init` pada database produksi yang sudah ada.
+
+Validasi lokal:
+
+```sh
+npm --prefix backend ci
+npm --prefix backend run build
+npm --prefix backend run test:security
+npm --prefix frontend ci
+npm --prefix frontend run build
+cd frontend
+npx playwright install chromium
+npx playwright test tests/e2e/users.spec.ts
+```
+
+Pengujian keamanan membuat database sementara dan tidak menggunakan data produksi. Pengujian UI memakai respons API sintetis.
+
+### Pembaruan aaPanel KodeKita
+
+`ops/deploy-aapanel.sh <full-commit-hash>` dijalankan sebagai root untuk konfigurasi server yang sudah diverifikasi: `/www/wwwroot/pegawai_bimata`, service `Pegawai_Bimata_backend` dan `Pegawai_Bimata_Front`. Script menghentikan kedua service sebelum clone/pull GitHub, membuat backup lengkap di direktori root, memverifikasi commit, membangun aplikasi, menerapkan migrasi tambahan, lalu memulai dan memeriksa service. Jika gagal, script mengembalikan snapshot sebelumnya.
+
+Karena folder produksi awalnya tidak memiliki `.git`, checkout Git berada di `/www/releases/rck-employee/repo`. Script mempertahankan `.env`, database, dan unggahan produksi saat menyinkronkan kode/build. Konfigurasi reverse proxy aaPanel yang sudah diperbaiki tetap digunakan. Script tidak mengubah hak sudo akun SSH.

@@ -9,7 +9,6 @@ import os from "os";
 import { prisma } from "../lib/prisma";
 import { authenticate } from "../middleware/auth";
 import type { AuthenticatedRequest } from "../middleware/auth";
-import { hashPassword } from "../utils/password";
 import { config } from "../config";
 
 const router = Router();
@@ -110,12 +109,6 @@ const databaseUpload = multer({
     },
   }),
   limits: { fileSize: 50 * 1024 * 1024 },
-});
-
-const adminUpdateSchema = z.object({
-  username: z.string().min(3).max(50),
-  password: z.string().min(6).max(100).optional(),
-  fullName: z.string().max(255).optional().nullable(),
 });
 
 const requireAdmin = (req: AuthenticatedRequest, res: Response): boolean => {
@@ -365,68 +358,8 @@ router.put(
   },
 );
 
-router.put("/admin", async (req, res) => {
-  const authReq = req as AuthenticatedRequest;
-  if (!requireAdmin(authReq, res)) return;
-
-  const parsed = adminUpdateSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ message: "Invalid payload", errors: parsed.error.issues });
-  }
-
-  const userId = authReq.user?.sub;
-  if (!userId) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-
-  const target = await prisma.user.findUnique({ where: { id: userId } });
-  if (!target) {
-    return res.status(404).json({ message: "Admin user not found" });
-  }
-
-  if (parsed.data.username !== target.username) {
-    const usernameExists = await prisma.user.findUnique({
-      where: { username: parsed.data.username },
-      select: { id: true },
-    });
-    if (usernameExists && usernameExists.id !== userId) {
-      return res.status(409).json({ message: "Username already in use" });
-    }
-  }
-
-  const updateData: Record<string, unknown> = {
-    username: parsed.data.username,
-  };
-
-  if (parsed.data.fullName !== undefined) {
-    updateData.fullName =
-      parsed.data.fullName && parsed.data.fullName.trim().length
-        ? parsed.data.fullName
-        : null;
-  }
-
-  if (parsed.data.password) {
-    updateData.passwordHash = await hashPassword(parsed.data.password);
-  }
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: updateData,
-  });
-
-  const adminAccount = {
-    username: parsed.data.username,
-    fullName:
-      parsed.data.fullName && parsed.data.fullName.trim().length
-        ? parsed.data.fullName
-        : target.fullName,
-  };
-
-  return res.json({
-    message: "Admin credentials updated",
-    adminAccount,
-  });
-});
+// The old endpoint must not bypass reauthentication and session revocation.
+router.put("/admin", (_req, res) => res.status(410).json({ message: "Gunakan submenu Pengaturan User." }));
 
 router.get("/database/export", async (req, res) => {
   const authReq = req as AuthenticatedRequest;

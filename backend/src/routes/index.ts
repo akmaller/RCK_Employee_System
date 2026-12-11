@@ -7,7 +7,10 @@ import { salarySlipsRouter } from "./salarySlips";
 import { attendanceRouter } from "./attendance";
 import { settingsRouter } from "./settings";
 
+import { usersRouter } from "./users";
+
 const router = Router();
+router.use("/users", usersRouter);
 
 router.use("/auth", authRouter);
 router.use("/employees", employeesRouter);

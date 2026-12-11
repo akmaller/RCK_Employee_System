@@ -13,6 +13,14 @@ datasource db {
 model User {
   id            String    @id @default(cuid())
   username      String    @unique
+  email         String?   @unique
+  authVersion   Int       @default(0)
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret String?
+  twoFactorPendingSecret String?
+  twoFactorPendingExpiresAt DateTime?
+  twoFactorLastCounter Int @default(-1)
+  twoFactorRecoveryHashes String?
   passwordHash  String
   fullName      String
   role          UserRole  @default(ADMIN)

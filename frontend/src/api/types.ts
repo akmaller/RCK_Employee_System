@@ -9,6 +9,8 @@ export interface AuthResponse {
 export interface AuthUser {
   id: string
   username: string
+  email: string | null
+  twoFactorEnabled: boolean
   fullName: string
   role: string
 }
