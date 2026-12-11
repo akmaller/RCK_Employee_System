@@ -45,3 +45,8 @@ backend/test-results/
 
 # SQLite journal files and local 2FA/test artifacts
 backend/data/*.db-*
+
+# Generated CI release bundles and Python bytecode
+release-output/
+__pycache__/
+*.pyc

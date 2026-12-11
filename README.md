@@ -240,3 +240,7 @@ Pengujian keamanan membuat database sementara dan tidak menggunakan data produks
 `ops/deploy-aapanel.sh <full-commit-hash>` dijalankan sebagai root untuk konfigurasi server yang sudah diverifikasi: `/www/wwwroot/pegawai_bimata`, service `Pegawai_Bimata_backend` dan `Pegawai_Bimata_Front`. Script menghentikan kedua service sebelum clone/pull GitHub, membuat backup kode/data/config di direktori root serta menyimpan dependency lama melalui pemindahan direktori, memverifikasi commit, membangun aplikasi, menerapkan migrasi tambahan, lalu memulai dan memeriksa service. Jika gagal, script mengembalikan snapshot sebelumnya.
 
 Karena folder produksi awalnya tidak memiliki `.git`, checkout Git berada di `/www/releases/rck-employee/repo`. Script mempertahankan `.env`, database, dan unggahan produksi saat menyinkronkan kode/build. Konfigurasi reverse proxy aaPanel yang sudah diperbaiki tetap digunakan. Script tidak mengubah hak sudo akun SSH.
+
+### Update otomatis dari main
+
+Workflow `.github/workflows/employee-release.yml` menguji dan membangun paket Linux. Pengendali server menerima hanya paket rilis dengan provenance GitHub yang sesuai, menyiapkannya selama versi lama tetap aktif, lalu melakukan pergantian versi singkat dengan backup dan rollback. Perubahan skema database ditahan untuk migrasi yang diperiksa manual. Panduan pemasangan, batas keselamatan, status, pause, dan rollback ada di [ops/autodeploy/README.md](ops/autodeploy/README.md).

@@ -5,6 +5,7 @@ import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import path from "path";
 import fs from "fs";
+import { prisma } from "./lib/prisma";
 import { config } from "./config";
 import { apiRouter } from "./routes";
 import { swaggerRouter } from "./swagger";
@@ -64,6 +65,22 @@ export const createApp = () => {
     morgan(":method :url :status :res[content-length] - :response-time ms"),
   );
 
+  let release = "development";
+  try {
+    const metadata = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "release.json"), "utf8"));
+    if (/^[a-f0-9]{40}$/.test(metadata.commit)) release = metadata.commit;
+  } catch { /* Local development has no release metadata. */ }
+  app.get("/health/ready", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      await prisma.user.findFirst({ select: { id: true, email: true, authVersion: true, twoFactorEnabled: true } });
+      await prisma.employee.count();
+      return res.json({ status: "ok", release });
+    } catch {
+      return res.status(503).json({ status: "unavailable", release });
+    }
+  });
+
   app.get("/health", (_req, res) =>
     res.json({ status: "ok", time: new Date().toISOString() }),
   );
@@ -87,6 +104,13 @@ export const createApp = () => {
 
   app.use("/uploads", express.static(uploadsRoot));
 
+  app.use("/api", (_req, res, next) => {
+    if (fs.existsSync(path.resolve(process.cwd(), ".deployment-maintenance"))) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(503).json({ message: "Aplikasi sedang diperbarui. Silakan coba kembali sebentar lagi." });
+    }
+    return next();
+  });
   app.use("/api/docs", swaggerRouter);
   app.use("/api", apiRouter);
 

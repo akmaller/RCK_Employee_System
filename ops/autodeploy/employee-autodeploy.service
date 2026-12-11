@@ -1,0 +1,31 @@
+[Unit]
+Description=Verified GitHub releases for RCK Employee
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/rck-employee-autodeploy/agent.py
+Restart=on-failure
+RestartSec=15
+# The aaPanel application processes are deliberately kept alive if the poller stops.
+KillMode=process
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+PrivateTmp=true
+ReadWritePaths=/www/releases/rck-employee /www/wwwroot/pegawai_bimata /www/server/nodejs/vhost/pids /www/wwwlogs/nodejs /www/server/nodejs/cache
+StateDirectory=rck-employee-autodeploy
+StateDirectoryMode=0700
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+[Install]
+WantedBy=multi-user.target

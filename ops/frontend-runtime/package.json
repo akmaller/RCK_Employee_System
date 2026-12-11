@@ -1,0 +1,12 @@
+{
+  "name": "rck-employee-frontend-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "vite preview --configLoader native --host 127.0.0.1 --port 5173 --strictPort"
+  },
+  "dependencies": {
+    "vite": "7.3.8"
+  }
+}

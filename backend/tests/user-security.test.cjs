@@ -436,6 +436,17 @@ test("user management, session revocation, TOTP and one-use recovery on an isola
         await old.$disconnect();
       },
     );
+    await t.test("readiness checks database and maintenance blocks API writes", async () => {
+      const readyResponse = await fetch(base.replace(/\/api$/, "") + "/health/ready");
+      assert.equal(readyResponse.status, 200);
+      assert.equal((await readyResponse.json()).status, "ok");
+      const marker = path.join(process.cwd(), ".deployment-maintenance");
+      writeFileSync(marker, "synthetic-test-only");
+      try {
+        assert.equal((await call("/users", "POST", payload, adminCookie)).status, 503);
+        assert.equal((await fetch(base.replace(/\/api$/, "") + "/health/ready")).status, 200);
+      } finally { rmSync(marker); }
+    });
     await t.test("login brute force is throttled per account", async () => {
       let response;
       for (let i = 0; i < 21; i++)

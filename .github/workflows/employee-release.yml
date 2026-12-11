@@ -1,0 +1,100 @@
+name: Employee release
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: employee-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.22.2'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            ops/frontend-runtime/package-lock.json
+      - name: Install and check dependencies
+        run: |
+          npm --prefix backend ci --no-fund
+          npm --prefix frontend ci --no-fund
+          npm --prefix backend audit --omit=dev --audit-level=critical
+          npm --prefix frontend audit --omit=dev --audit-level=critical
+          npm --prefix ops/frontend-runtime audit --omit=dev --audit-level=critical
+      - name: Backend build and security tests
+        run: |
+          npm --prefix backend run build
+          npm --prefix backend run test:security
+      - name: Frontend production build
+        env:
+          VITE_API_URL: /api
+        run: npm --prefix frontend run build
+      - name: Desktop and mobile UI tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test tests/e2e/users.spec.ts tests/e2e/pdf-release.spec.ts
+      - name: Deployment policy and rollback tests
+        run: python3 -m unittest discover -s ops/autodeploy/tests -v
+      - name: Package and test production runtime
+        run: python3 ops/autodeploy/package.py "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: employee-${{ github.sha }}
+          path: release-output/employee-${{ github.sha }}.tar.gz
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'akmaller/RCK_Employee_System'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: employee-${{ github.sha }}
+          path: release-output
+      - name: Attest the tested production package
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: release-output/employee-${{ github.sha }}.tar.gz
+      - name: Publish complete release atomically
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="employee-$COMMIT"
+          cp "$BUNDLE" "release-output/$tag.sigstore.json"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) != true ]]; then
+              echo 'Published release already exists; its assets are not overwritten.'
+              exit 0
+            fi
+            gh release upload "$tag" --clobber "release-output/$tag.tar.gz" "release-output/$tag.sigstore.json"
+          else
+            gh release create "$tag" --target "$COMMIT" --draft --title "Employee ${COMMIT:0:12}" --notes 'Tested Linux runtime. Deployment requires verified provenance and matching main commit.' "release-output/$tag.tar.gz" "release-output/$tag.sigstore.json"
+          fi
+          gh release edit "$tag" --draft=false --latest
