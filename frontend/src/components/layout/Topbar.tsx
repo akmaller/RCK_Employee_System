@@ -8,6 +8,7 @@ import Avatar from '@mui/material/Avatar'
 import MenuIcon from '@mui/icons-material/Menu'
 import CloseIcon from '@mui/icons-material/Close'
 import type { AppSettings } from '@/api/settings'
+import { resolveFileUrl } from '@/api/client'
 
 interface TopbarProps {
   onMenuToggle: () => void
@@ -19,7 +20,7 @@ interface TopbarProps {
 export const Topbar = ({ onMenuToggle, mobileNavOpen, sidebarOffset, appSettings }: TopbarProps) => {
   const title = appSettings?.applicationName ?? 'Sistem Informasi Pegawai'
   const subtitle = appSettings?.applicationDescription ?? 'Panel administrasi'
-  const iconUrl = appSettings?.iconUrl ?? null
+  const iconUrl = resolveFileUrl(appSettings?.iconUrl || appSettings?.logoUrl)
   const todayLabel = new Intl.DateTimeFormat('id-ID', {
     day: '2-digit',
     month: 'short',
@@ -61,7 +62,7 @@ export const Topbar = ({ onMenuToggle, mobileNavOpen, sidebarOffset, appSettings
             {mobileNavOpen ? <CloseIcon fontSize="small" /> : <MenuIcon fontSize="small" />}
           </IconButton>
           {iconUrl ? (
-            <Avatar variant="square" src={iconUrl} alt="Aplikasi" sx={{ width: 28, height: 28 }} />
+            <Avatar variant="square" src={iconUrl} alt={title} sx={{ width: 28, height: 28, '& img': { objectFit: 'contain' } }} />
           ) : (
             <Box
               sx={{

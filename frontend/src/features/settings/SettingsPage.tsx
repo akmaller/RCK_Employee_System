@@ -533,6 +533,7 @@ export const SettingsPage = () => {
                       />
                       <BrandingUploader
                         label="Ikon"
+                        helperText="Digunakan sebagai favicon dan logo navigasi aplikasi."
                         previewUrl={displayIcon}
                         file={iconFile}
                         onFileChange={(event) => handleBrandingFileChange(event, 'icon')}

@@ -109,7 +109,7 @@ export const Sidebar = ({
 
   const applicationName = appSettings?.applicationName?.trim() || 'Sistem Pegawai'
   const applicationDescription = appSettings?.applicationDescription?.trim() || 'Panel administrasi'
-  const brandImageUrl = resolveFileUrl(appSettings?.logoUrl ?? appSettings?.iconUrl)
+  const brandImageUrl = resolveFileUrl(appSettings?.iconUrl || appSettings?.logoUrl)
   const footerText = appSettings?.footerText ?? `© ${new Date().getFullYear()} ${applicationName}`
   const todayLabel = new Intl.DateTimeFormat('id-ID', {
     day: '2-digit',
@@ -216,6 +216,7 @@ export const Sidebar = ({
                   height: collapsed ? 30 : 36,
                   bgcolor: 'background.paper',
                   flexShrink: 0,
+                  '& img': { objectFit: 'contain' },
                 }}
               />
             ) : (

@@ -6,6 +6,7 @@ import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import { useAppSettingsQuery } from '@/hooks/useAppSettings'
 import type { AppSettings } from '@/api/settings'
+import { resolveFileUrl } from '@/api/client'
 
 const drawerWidth = 248
 const collapsedDrawerWidth = 78
@@ -33,7 +34,7 @@ export const AppLayout = () => {
   }, [appSettings?.applicationName])
 
   useEffect(() => {
-    const iconUrl = appSettings?.iconUrl || defaultFavicon
+    const iconUrl = resolveFileUrl(appSettings?.iconUrl || appSettings?.logoUrl) || defaultFavicon
     if (!iconUrl) return
     let link = document.querySelector<HTMLLinkElement>("link[rel='icon']")
     if (!link) {
@@ -41,8 +42,10 @@ export const AppLayout = () => {
       link.rel = 'icon'
       document.head.appendChild(link)
     }
+    // Uploaded branding can be PNG/JPEG as well as SVG. Let the browser detect it.
+    link.removeAttribute('type')
     link.href = iconUrl
-  }, [appSettings?.iconUrl, defaultFavicon])
+  }, [appSettings?.iconUrl, appSettings?.logoUrl, defaultFavicon])
 
   return (
     <Box
