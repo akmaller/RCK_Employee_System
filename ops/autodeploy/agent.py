@@ -201,7 +201,12 @@ class Services:
             except FileNotFoundError:
                 pass
         for _ in range(20):
-            alive = any(Path('/proc', str(pid)).exists() and Path('/proc', str(pid), 'stat').read_text().split()[2] != 'Z' for pid in processes)
+            def still_running(pid):
+                try:
+                    return Path('/proc', str(pid), 'stat').read_text().split()[2] != 'Z'
+                except (FileNotFoundError, ProcessLookupError):
+                    return False
+            alive = any(still_running(pid) for pid in processes)
             if not alive and not any(self.open_port(p) for p in (4040, 5173)):
                 return
             time.sleep(1)
