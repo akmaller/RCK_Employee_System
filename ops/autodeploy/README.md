@@ -66,3 +66,5 @@ Paket ada di `/www/wwwroot/pegawai_bimata/.deploy/releases/<sha>` dan pointer at
 Waktu total mengikuti antrean/build GitHub dan jaringan. Downtime tidak mencakup download, ekstraksi, atau build; durasinya bergantung pada shutdown, backup SQLite, startup, dan readiness. Klaim waktu nyata harus diperoleh dari uji rollout, bukan perkiraan.
 
 Folder rilis dan binding kode berada di bawah satu mount writable aplikasi. Ini diperlukan agar rename tetap atomik di dalam sandbox systemd; pemeriksaan `st_dev` saja tidak cukup bila dua path dibuat menjadi bind mount terpisah.
+
+Saat memperbaiki pengendali root, jeda penerbitan workflow sampai installer dan unit systemd yang baru terpasang. Setelah konfigurasi benar, aktifkan workflow kembali dan uji satu rilis penuh sebelum menyatakan otomatisasi aktif.
