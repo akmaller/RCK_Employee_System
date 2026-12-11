@@ -13,7 +13,7 @@ import InputAdornment from '@mui/material/InputAdornment'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
 import LockIcon from '@mui/icons-material/Lock'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { login as loginApi } from '@/api/auth'
+import { getCurrentUser, login as loginApi } from '@/api/auth'
 import { useAuth } from '@/hooks/useAuth'
 import { handleApiError } from '@/api/client'
 
@@ -23,6 +23,8 @@ const loginSchema = z.object({
 })
 
 type LoginSchema = z.infer<typeof loginSchema>
+
+const featureItems = ['Data pegawai', 'Kontrak kerja', 'Slip gaji', 'Absensi & lembur']
 
 export const LoginPage = () => {
   const navigate = useNavigate()
@@ -38,8 +40,25 @@ export const LoginPage = () => {
   const onSubmit = handleSubmit(async (values) => {
     try {
       setError(null)
-      const response = await loginApi(values)
-      login(response.user)
+      await loginApi(values)
+
+      let user
+      try {
+        user = await getCurrentUser()
+      } catch (sessionError) {
+        const sessionMessage = handleApiError(sessionError)
+        if (sessionMessage === 'Unauthorized' || sessionMessage === 'Refresh token missing') {
+          setError(
+            'Login berhasil, tetapi sesi browser tidak aktif. Gunakan `/api` pada domain yang sama dengan aplikasi atau pastikan cookie browser tidak diblokir.',
+          )
+          return
+        }
+
+        setError(sessionMessage)
+        return
+      }
+
+      login(user)
       const redirect = location.state?.from?.pathname ?? '/dashboard'
       navigate(redirect, { replace: true })
     } catch (err) {
@@ -52,99 +71,135 @@ export const LoginPage = () => {
       sx={{
         minHeight: '100vh',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'stretch',
         justifyContent: 'center',
-        position: 'relative',
-        overflow: 'hidden',
-        p: { xs: 2, md: 4 },
-        background: 'linear-gradient(135deg, #F8FAFC 0%, #E0F2FE 60%, #DBEAFE 100%)',
+        px: { xs: 1.5, sm: 2.5, md: 4 },
+        py: { xs: 2, md: 3 },
+        background:
+          'linear-gradient(180deg, #FFFFFF 0%, #F7FFFD 54%, #F2FCFF 100%)',
       }}
     >
-      <Box
-        sx={{
-          position: 'absolute',
-          width: 360,
-          height: 360,
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(59,130,246,0.18) 0%, rgba(37,99,235,0) 70%)',
-          top: '-120px',
-          right: '-120px',
-        }}
-      />
-      <Box
-        sx={{
-          position: 'absolute',
-          width: 280,
-          height: 280,
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(14,165,233,0.16) 0%, rgba(14,165,233,0) 70%)',
-          bottom: '-100px',
-          left: '-80px',
-        }}
-      />
       <Paper
         elevation={0}
         sx={{
-          maxWidth: 420,
           width: '100%',
-          p: { xs: 3, md: 4 },
-          borderRadius: 4,
-          boxShadow: '0 32px 80px rgba(15, 23, 42, 0.15)',
-          position: 'relative',
-          backdropFilter: 'blur(6px)',
+          maxWidth: 1040,
+          minHeight: { md: 'calc(100vh - 48px)' },
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.08fr) minmax(360px, 0.92fr)' },
+          overflow: 'hidden',
+          boxShadow: '0 24px 60px rgba(17, 63, 66, 0.08)',
         }}
       >
-        <Stack spacing={3}>
-          <Box textAlign="center">
-            <Typography variant="h4" fontWeight={700} color="primary.main">
-              SIP - RCK
+        <Box
+          sx={{
+            p: { xs: 2.5, md: 4.5 },
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            bgcolor: 'rgba(18, 183, 166, 0.04)',
+            backgroundImage:
+              'linear-gradient(135deg, rgba(18, 183, 166, 0.12) 0%, rgba(45, 168, 246, 0.05) 56%, rgba(255, 255, 255, 0) 100%)',
+            borderRight: { md: '1px solid rgba(20, 55, 58, 0.08)' },
+            gap: 4,
+          }}
+        >
+          <Stack spacing={2.25}>
+            <Box sx={{ width: 56, height: 8, background: 'linear-gradient(90deg, #12B7A6 0%, #2DA8F6 100%)' }} />
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700 }}>
+                Portal Administrasi
+              </Typography>
+              <Typography variant="h3" sx={{ mt: 1.25, maxWidth: 460 }}>
+                Sistem informasi pegawai yang lebih rapi, cepat, dan terpusat.
+              </Typography>
+            </Box>
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520 }}>
+              Kelola data pegawai, kontrak, slip gaji, dan absensi dari satu panel kerja dengan tampilan yang bersih dan nyaman dipakai seharian.
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Sistem Informasi Pegawai yang aman dan terpercaya
-            </Typography>
-          </Box>
+          </Stack>
 
-          {error && <Alert severity="error">{error}</Alert>}
+          <Stack spacing={1.25}>
+            {featureItems.map((item) => (
+              <Box
+                key={item}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1.25,
+                  px: 1.5,
+                  py: 1.15,
+                  bgcolor: 'rgba(255, 255, 255, 0.72)',
+                }}
+              >
+                <Box sx={{ width: 8, height: 8, bgcolor: 'primary.main', flexShrink: 0 }} />
+                <Typography variant="body2" fontWeight={600}>
+                  {item}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
+        </Box>
 
-          <form onSubmit={onSubmit}>
-            <Stack spacing={2.5}>
-              <TextField
-                label="Username"
-                placeholder="Masukkan username"
-                fullWidth
-                {...register('username')}
-                error={Boolean(errors.username)}
-                helperText={errors.username?.message}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <AccountCircleIcon color="primary" />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              <TextField
-                label="Password"
-                type="password"
-                placeholder="Masukkan password"
-                fullWidth
-                {...register('password')}
-                error={Boolean(errors.password)}
-                helperText={errors.password?.message}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <LockIcon color="primary" />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              <Button type="submit" variant="contained" size="large" disabled={isSubmitting}>
-                {isSubmitting ? 'Memproses...' : 'Masuk'}
-              </Button>
-            </Stack>
-          </form>
-        </Stack>
+        <Box
+          sx={{
+            px: { xs: 2.5, md: 4 },
+            py: { xs: 3, md: 4 },
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+          }}
+        >
+          <Stack spacing={3}>
+            <Box>
+              <Typography variant="h5">Masuk ke panel admin</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                Gunakan akun yang terdaftar untuk mengakses pengelolaan data pegawai.
+              </Typography>
+            </Box>
+
+            {error && <Alert severity="error">{error}</Alert>}
+
+            <form onSubmit={onSubmit}>
+              <Stack spacing={2}>
+                <TextField
+                  label="Username"
+                  placeholder="Masukkan username"
+                  fullWidth
+                  {...register('username')}
+                  error={Boolean(errors.username)}
+                  helperText={errors.username?.message}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <AccountCircleIcon color="primary" fontSize="small" />
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+                <TextField
+                  label="Password"
+                  type="password"
+                  placeholder="Masukkan password"
+                  fullWidth
+                  {...register('password')}
+                  error={Boolean(errors.password)}
+                  helperText={errors.password?.message}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <LockIcon color="primary" fontSize="small" />
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+                <Button type="submit" variant="contained" disabled={isSubmitting} sx={{ alignSelf: 'flex-start', minWidth: 140 }}>
+                  {isSubmitting ? 'Memproses...' : 'Masuk'}
+                </Button>
+              </Stack>
+            </form>
+          </Stack>
+        </Box>
       </Paper>
     </Box>
   )

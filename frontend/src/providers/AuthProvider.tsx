@@ -43,17 +43,18 @@ const persistState = (state: AuthState) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
 }
 
+const clearPersistedState = () => {
+  localStorage.removeItem(STORAGE_KEY)
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<AuthState>(() => loadState())
   const [isLoading, setIsLoading] = useState<boolean>(true)
 
   useEffect(() => {
     let active = true
+
     const hydrate = async () => {
-      if (state.user) {
-        setIsLoading(false)
-        return
-      }
       try {
         const user = await getCurrentUser()
         if (!active) return
@@ -62,7 +63,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       } catch {
         if (!active) return
         setState({ user: null })
-        localStorage.removeItem(STORAGE_KEY)
+        clearPersistedState()
       } finally {
         if (active) setIsLoading(false)
       }
@@ -73,7 +74,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       active = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const login = useCallback((user: AuthUser) => {
@@ -87,7 +87,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.warn('Failed to revoke session', error)
     })
     setState({ user: null })
-    localStorage.removeItem(STORAGE_KEY)
+    clearPersistedState()
     setIsLoading(false)
   }, [])
 

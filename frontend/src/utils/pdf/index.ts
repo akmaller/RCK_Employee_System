@@ -1,0 +1,5 @@
+export { downloadEmployeeCard } from './employeeCard'
+export { downloadContractPDF } from './contract'
+export { downloadEmployeeDecisionPDF } from './employeeDecision'
+export { downloadSalarySlipPDF } from './salarySlip'
+export { downloadWorkCertificatePDF } from './workCertificate'

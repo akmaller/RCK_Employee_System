@@ -4,71 +4,54 @@ import { useQuery } from '@tanstack/react-query'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
-import Paper from '@mui/material/Paper'
 import Box from '@mui/material/Box'
-import Divider from '@mui/material/Divider'
 import Chip from '@mui/material/Chip'
 import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
 import ListItemText from '@mui/material/ListItemText'
-import CircularProgress from '@mui/material/CircularProgress'
 import Alert from '@mui/material/Alert'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import type { ReactNode } from 'react'
 import { getEmployeeById } from '@/api/employees'
 import { handleApiError, resolveFileUrl } from '@/api/client'
 import { formatCurrency, formatDate } from '@/utils/format'
+import PageHero from '@/components/ui/PageHero'
+import SectionPanel from '@/components/ui/SectionPanel'
+import EmptyState from '@/components/ui/EmptyState'
+import LoadingState from '@/components/ui/LoadingState'
 
 const InfoGrid = ({ items }: { items: Array<{ label: string; value: ReactNode }> }) => (
   <Box
     sx={{
       display: 'grid',
       gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-      gap: 2,
+      gap: 1.25,
     }}
   >
     {items.map((item) => (
-      <Box key={item.label}>
+      <Box
+        key={item.label}
+        sx={{ px: 1.25, py: 1.1, bgcolor: 'rgba(255, 255, 255, 0.82)', minWidth: 0 }}
+      >
         <Stack spacing={0.5}>
-          <Typography variant="caption" color="text.secondary">
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          >
             {item.label}
           </Typography>
-          <Typography variant="body1" color="text.primary" sx={{ wordBreak: 'break-word' }}>
+          <Typography
+            variant="body1"
+            color="text.primary"
+            sx={{ wordBreak: 'break-word', overflowWrap: 'anywhere', lineHeight: 1.5 }}
+          >
             {item.value ?? '-'}
           </Typography>
         </Stack>
       </Box>
     ))}
   </Box>
-)
-
-const SectionCard = ({
-  title,
-  children,
-  action,
-}: {
-  title: string
-  children: ReactNode
-  action?: ReactNode
-}) => (
-  <Paper
-    sx={{
-      p: { xs: 2, md: 3 },
-      borderRadius: 3,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 2,
-    }}
-  >
-    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
-      <Typography variant="h6" fontWeight={700} color="text.primary">
-        {title}
-      </Typography>
-      {action}
-    </Stack>
-    <Divider />
-    {children}
-  </Paper>
 )
 
 export const EmployeeDetailPage = () => {
@@ -85,13 +68,22 @@ export const EmployeeDetailPage = () => {
   const childrenChips = useMemo(() => {
     if (!employee?.children?.length) return null
     return (
-      <Stack direction="row" spacing={1} flexWrap="wrap" rowGap={1}>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap rowGap={1}>
         {employee.children.map((child, index) => (
           <Chip
             key={`${child.name}-${index.toString()}`}
             label={`${child.name}${child.birthDate ? ` (${formatDate(child.birthDate)})` : ''}`}
             color="primary"
             variant="outlined"
+            sx={{
+              maxWidth: '100%',
+              '& .MuiChip-label': {
+                display: 'block',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              },
+            }}
           />
         ))}
       </Stack>
@@ -100,75 +92,104 @@ export const EmployeeDetailPage = () => {
 
   return (
     <Stack spacing={3}>
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        justifyContent="space-between"
-        alignItems={{ xs: 'flex-start', md: 'center' }}
-        spacing={2}
-      >
-        <Stack spacing={0.5}>
-          <Typography variant="h5" fontWeight={700}>
-            Detail Pegawai
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Tinjau profil lengkap pegawai beserta riwayat kontrak, slip gaji, dan absensi terbaru.
-          </Typography>
-        </Stack>
-        <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
-          Kembali
-        </Button>
-      </Stack>
-
       {employeeQuery.isLoading ? (
-        <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 280 }}>
-          <CircularProgress />
-        </Stack>
+        <LoadingState
+          title="Memuat profil pegawai"
+          description="Data utama, riwayat kontrak, slip gaji, dan absensi sedang disiapkan."
+          minHeight={320}
+        />
       ) : employeeQuery.isError ? (
         <Alert severity="error">
           {handleApiError(employeeQuery.error) || 'Gagal memuat data pegawai.'}
         </Alert>
       ) : !employee ? (
-        <Alert severity="warning">Data pegawai tidak ditemukan.</Alert>
+        <EmptyState
+          title="Data pegawai tidak ditemukan"
+          description="Profil yang diminta mungkin sudah dihapus atau tautan yang dibuka tidak lagi valid."
+          action={
+            <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
+              Kembali
+            </Button>
+          }
+          minHeight={320}
+        />
       ) : (
         <Stack spacing={3}>
-          <SectionCard title="Foto Pegawai">
-            {resolveFileUrl(employee.photoUrl) ? (
+          <PageHero
+            eyebrow="Profil Pegawai"
+            title={employee.fullName}
+            description={`${employee.position?.title ?? 'Jabatan belum ditentukan'} • ${employee.phoneNumber} • ${employee.email || 'Email belum tersedia'}`}
+            stats={[
+              { label: 'Kontrak', value: employee.contracts.length },
+              { label: 'Slip Gaji', value: employee.salarySlips?.length ?? 0 },
+              { label: 'Absensi', value: employee.attendanceRecords?.length ?? 0 },
+              {
+                label: 'Mulai Kerja',
+                value: formatDate(employee.startDate, 'DD MMM YYYY'),
+              },
+            ]}
+            actions={
+              <Button variant="outlined" startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
+                Kembali
+              </Button>
+            }
+          />
+
+          <SectionPanel title="Informasi Utama" description="Ringkasan visual dan informasi paling penting untuk profil pegawai.">
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: { xs: '1fr', lg: '260px minmax(0, 1fr)' },
+                alignItems: 'start',
+              }}
+            >
               <Box
-                component="img"
-                src={resolveFileUrl(employee.photoUrl) ?? undefined}
-                alt={`Foto ${employee.fullName}`}
                 sx={{
-                  width: { xs: '100%', sm: 240 },
-                  maxWidth: '100%',
-                  borderRadius: 3,
-                  objectFit: 'cover',
-                  boxShadow: (theme) => theme.shadows[3],
+                  minHeight: 260,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  bgcolor: 'rgba(18, 183, 166, 0.04)',
+                  color: 'primary.main',
+                  fontWeight: 700,
+                  fontSize: '3rem',
                 }}
+              >
+                {resolveFileUrl(employee.photoUrl) ? (
+                  <Box
+                    component="img"
+                    src={resolveFileUrl(employee.photoUrl) ?? undefined}
+                    alt={`Foto ${employee.fullName}`}
+                    sx={{
+                      width: '100%',
+                      maxWidth: 260,
+                      height: '100%',
+                      minHeight: 260,
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  employee.fullName[0]?.toUpperCase() ?? 'P'
+                )}
+              </Box>
+              <InfoGrid
+                items={[
+                  { label: 'Nama Lengkap', value: employee.fullName },
+                  {
+                    label: 'Tempat & Tanggal Lahir',
+                    value: `${employee.birthPlace}, ${formatDate(employee.birthDate)}`,
+                  },
+                  { label: 'Nomor HP', value: employee.phoneNumber },
+                  { label: 'Email', value: employee.email || '-' },
+                  { label: 'Alamat', value: employee.address || '-' },
+                  { label: 'Kode Pos', value: employee.postalCode },
+                ]}
               />
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                Belum ada foto pegawai yang tersimpan.
-              </Typography>
-            )}
-          </SectionCard>
+            </Box>
+          </SectionPanel>
 
-          <SectionCard title="Informasi Pribadi">
-            <InfoGrid
-              items={[
-                { label: 'Nama Lengkap', value: employee.fullName },
-                {
-                  label: 'Tempat & Tanggal Lahir',
-                  value: `${employee.birthPlace}, ${formatDate(employee.birthDate)}`,
-                },
-                { label: 'Nomor HP', value: employee.phoneNumber },
-                { label: 'Email', value: employee.email || '-' },
-                { label: 'Alamat', value: employee.address || '-' },
-                { label: 'Kode Pos', value: employee.postalCode },
-              ]}
-            />
-          </SectionCard>
-
-          <SectionCard title="Informasi Pekerjaan">
+          <SectionPanel title="Informasi Pekerjaan">
             <InfoGrid
               items={[
                 { label: 'Mulai Bekerja', value: formatDate(employee.startDate) },
@@ -198,32 +219,44 @@ export const EmployeeDetailPage = () => {
                 },
               ]}
             />
-          </SectionCard>
+          </SectionPanel>
 
-          <SectionCard title="Data Keluarga">
+          <SectionPanel title="Data Keluarga">
             {childrenChips ?? (
-              <Typography variant="body2" color="text.secondary">
-                Belum ada data anak.
-              </Typography>
+              <EmptyState
+                title="Belum ada data anak"
+                description="Tambahkan data anak dari form pegawai bila informasi keluarga perlu dilengkapi."
+                minHeight={180}
+              />
             )}
-          </SectionCard>
+          </SectionPanel>
 
-          <SectionCard title="Riwayat Kontrak">
+          <SectionPanel title="Riwayat Kontrak" description="Ringkasan kontrak ditata ulang agar lebih mudah dibaca tanpa lapisan card berlebihan.">
             {employee.contracts.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                Belum ada riwayat kontrak kerja.
-              </Typography>
+              <EmptyState
+                title="Belum ada riwayat kontrak"
+                description="Kontrak kerja yang tercatat untuk pegawai ini akan muncul di panel ini."
+                minHeight={200}
+              />
             ) : (
               <Stack spacing={2}>
                 {employee.contracts.map((contract) => (
-                  <Paper
+                  <Box
                     key={contract.id}
-                    variant="outlined"
-                    sx={{ p: 2, borderRadius: 2, borderStyle: 'dashed' }}
+                    sx={{ p: 1.75, bgcolor: 'rgba(18, 183, 166, 0.04)', minWidth: 0 }}
                   >
                     <Stack spacing={1.5}>
-                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="flex-start">
-                        <Typography variant="subtitle1" fontWeight={600}>
+                      <Stack
+                        direction={{ xs: 'column', sm: 'row' }}
+                        spacing={1}
+                        alignItems="flex-start"
+                        sx={{ minWidth: 0 }}
+                      >
+                        <Typography
+                          variant="subtitle1"
+                          fontWeight={600}
+                          sx={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}
+                        >
                           {contract.contractCode}
                         </Typography>
                         <Chip label={contract.currency} size="small" />
@@ -243,36 +276,45 @@ export const EmployeeDetailPage = () => {
                         ]}
                       />
                     </Stack>
-                  </Paper>
+                  </Box>
                 ))}
               </Stack>
             )}
-          </SectionCard>
+          </SectionPanel>
 
-          <SectionCard title="Slip Gaji Terbaru">
+          <SectionPanel title="Slip Gaji Terbaru">
             {employee.salarySlips && employee.salarySlips.length > 0 ? (
               <List disablePadding>
                 {employee.salarySlips.slice(0, 5).map((slip) => (
                   <ListItem key={slip.id} disablePadding sx={{ mb: 1.5, '&:last-of-type': { mb: 0 } }}>
                     <ListItemText
                       primary={
-                        <Typography variant="body1" fontWeight={600}>
+                        <Typography
+                          variant="body1"
+                          fontWeight={600}
+                          sx={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}
+                        >
                           {formatDate(slip.periodStart)} - {formatDate(slip.periodEnd)}
                         </Typography>
                       }
                       secondary={`Gaji Bersih: ${formatCurrency(slip.netSalary)}`}
+                      secondaryTypographyProps={{
+                        sx: { wordBreak: 'break-word', overflowWrap: 'anywhere', lineHeight: 1.5 },
+                      }}
                     />
                   </ListItem>
                 ))}
               </List>
             ) : (
-              <Typography variant="body2" color="text.secondary">
-                Belum ada slip gaji yang tercatat.
-              </Typography>
+              <EmptyState
+                title="Belum ada slip gaji"
+                description="Slip gaji yang telah dibuat untuk pegawai ini akan ditampilkan di bagian ini."
+                minHeight={180}
+              />
             )}
-          </SectionCard>
+          </SectionPanel>
 
-          <SectionCard title="Riwayat Absensi Terbaru">
+          <SectionPanel title="Riwayat Absensi Terbaru">
             {employee.attendanceRecords && employee.attendanceRecords.length > 0 ? (
               <List disablePadding>
                 {employee.attendanceRecords.slice(0, 5).map((record) => (
@@ -283,21 +325,30 @@ export const EmployeeDetailPage = () => {
                   >
                     <ListItemText
                       primary={
-                        <Typography variant="body1" fontWeight={600}>
+                        <Typography
+                          variant="body1"
+                          fontWeight={600}
+                          sx={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}
+                        >
                           {formatDate(record.date)}
                         </Typography>
                       }
                       secondary={`Status: ${record.status}`}
+                      secondaryTypographyProps={{
+                        sx: { wordBreak: 'break-word', overflowWrap: 'anywhere', lineHeight: 1.5 },
+                      }}
                     />
                   </ListItem>
                 ))}
               </List>
             ) : (
-              <Typography variant="body2" color="text.secondary">
-                Belum ada rekam absensi.
-              </Typography>
+              <EmptyState
+                title="Belum ada rekam absensi"
+                description="Saat absensi mulai dicatat, riwayat kehadiran terbaru pegawai akan muncul di sini."
+                minHeight={180}
+              />
             )}
-          </SectionCard>
+          </SectionPanel>
         </Stack>
       )}
     </Stack>

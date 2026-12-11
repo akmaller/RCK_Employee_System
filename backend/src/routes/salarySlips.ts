@@ -36,6 +36,14 @@ const salarySlipSchema = z.object({
   components: z.array(slipComponentSchema).optional(),
 });
 
+const autoGenerateSalarySlipsSchema = z.object({
+  month: z
+    .string()
+    .regex(/^\d{4}-\d{2}$/, "Month harus menggunakan format YYYY-MM"),
+  employeeIds: z.array(z.string()).optional(),
+  overwriteExisting: z.boolean().optional().default(false),
+});
+
 const componentArraySchema = z.array(slipComponentSchema);
 
 const BPJS_HEALTH_CAP = 12_000_000;
@@ -90,6 +98,15 @@ const toDateOnly = (value: Date): string =>
   value.toISOString().split("T")[0];
 
 type SalarySlipInput = z.infer<typeof salarySlipSchema>;
+type SlipComponent = z.infer<typeof slipComponentSchema>;
+
+interface SalarySlipTemplate {
+  deductions: number;
+  includeBpjsHealth: boolean;
+  includeBpjsLabor: boolean;
+  includeTax: boolean;
+  components: SlipComponent[];
+}
 
 const buildSalarySlipCreateData = (
   input: SalarySlipInput,
@@ -200,15 +217,70 @@ const parseDateField = (value: string | undefined, field: string) => {
   return date.toISOString();
 };
 
+const resolveMonthRange = (month: string) => {
+  const [yearStr, monthStr] = month.split("-");
+  const year = Number(yearStr);
+  const monthNum = Number(monthStr);
+
+  if (
+    Number.isNaN(year) ||
+    Number.isNaN(monthNum) ||
+    monthNum < 1 ||
+    monthNum > 12
+  ) {
+    throw new Error("Month harus menggunakan format YYYY-MM yang valid");
+  }
+
+  return {
+    start: new Date(year, monthNum - 1, 1),
+    end: new Date(year, monthNum, 0, 23, 59, 59, 999),
+  };
+};
+
 router.use(authenticate());
 
-const parseComponents = (value: string | null): unknown => {
+const parseComponents = (value: string | null): SlipComponent[] => {
   if (!value) return [];
   try {
-    return JSON.parse(value);
+    const parsed = JSON.parse(value);
+    const validated = componentArraySchema.safeParse(parsed);
+    if (!validated.success) {
+      return [];
+    }
+    return validated.data;
   } catch {
     return [];
   }
+};
+
+const buildSlipTemplate = (
+  slip?: {
+    deductions: number;
+    includeBpjsHealth: boolean;
+    includeBpjsLabor: boolean;
+    includeTax: boolean;
+    additionalInfo: string | null;
+  } | null,
+): SalarySlipTemplate => {
+  if (!slip) {
+    return {
+      deductions: 0,
+      includeBpjsHealth: false,
+      includeBpjsLabor: false,
+      includeTax: true,
+      components: [],
+    };
+  }
+
+  return {
+    deductions: slip.deductions,
+    includeBpjsHealth: slip.includeBpjsHealth,
+    includeBpjsLabor: slip.includeBpjsLabor,
+    includeTax: slip.includeTax,
+    components: parseComponents(slip.additionalInfo).filter(
+      (component) => component.type === "DEDUCTION",
+    ),
+  };
 };
 
 router.get("/", async (req, res) => {
@@ -276,6 +348,258 @@ router.post("/", async (req, res) => {
   });
 
   return res.status(201).json(created);
+});
+
+router.post("/generate", async (req, res) => {
+  const parsed = autoGenerateSalarySlipsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ message: "Invalid payload", errors: parsed.error.issues });
+  }
+
+  let periodStart: Date;
+  let periodEnd: Date;
+  try {
+    const range = resolveMonthRange(parsed.data.month);
+    periodStart = range.start;
+    periodEnd = range.end;
+  } catch (error) {
+    return res.status(400).json({ message: (error as Error).message });
+  }
+
+  const employees = await prisma.employee.findMany({
+    where: parsed.data.employeeIds?.length
+      ? { id: { in: parsed.data.employeeIds } }
+      : {},
+    select: {
+      id: true,
+      fullName: true,
+    },
+    orderBy: { fullName: "asc" },
+  });
+
+  if (employees.length === 0) {
+    return res.json({
+      month: parsed.data.month,
+      periodStart: periodStart.toISOString(),
+      periodEnd: periodEnd.toISOString(),
+      totalEmployees: 0,
+      generated: 0,
+      overwritten: 0,
+      skippedExisting: 0,
+      skippedNoContract: 0,
+      details: [],
+    });
+  }
+
+  const employeeIds = employees.map((employee) => employee.id);
+
+  const activeContracts = await prisma.contract.findMany({
+    where: {
+      employeeId: { in: employeeIds },
+      salary: { gt: 0 },
+      startDate: { lte: periodEnd },
+      endDate: { gte: periodStart },
+    },
+    select: {
+      id: true,
+      employeeId: true,
+      salary: true,
+      startDate: true,
+      endDate: true,
+    },
+    orderBy: [
+      { employeeId: "asc" },
+      { startDate: "desc" },
+      { createdAt: "desc" },
+    ],
+  });
+
+  const latestContractByEmployee = new Map<string, (typeof activeContracts)[number]>();
+  activeContracts.forEach((contract) => {
+    if (!latestContractByEmployee.has(contract.employeeId)) {
+      latestContractByEmployee.set(contract.employeeId, contract);
+    }
+  });
+
+  const existingSlips = await prisma.salarySlip.findMany({
+    where: {
+      employeeId: { in: employeeIds },
+      AND: [
+        { periodStart: { lte: periodEnd } },
+        { periodEnd: { gte: periodStart } },
+      ],
+    },
+    select: {
+      id: true,
+      employeeId: true,
+      slipNumber: true,
+      createdAt: true,
+    },
+    orderBy: [
+      { employeeId: "asc" },
+      { createdAt: "desc" },
+    ],
+  });
+
+  const existingSlipsByEmployee = existingSlips.reduce<
+    Map<string, (typeof existingSlips)[number][]>
+  >((acc, slip) => {
+    const slips = acc.get(slip.employeeId) ?? [];
+    slips.push(slip);
+    acc.set(slip.employeeId, slips);
+    return acc;
+  }, new Map());
+
+  const previousSlips = await prisma.salarySlip.findMany({
+    where: {
+      employeeId: { in: employeeIds },
+      periodEnd: { lt: periodStart },
+    },
+    select: {
+      employeeId: true,
+      deductions: true,
+      includeBpjsHealth: true,
+      includeBpjsLabor: true,
+      includeTax: true,
+      additionalInfo: true,
+    },
+    orderBy: [
+      { employeeId: "asc" },
+      { periodEnd: "desc" },
+      { createdAt: "desc" },
+    ],
+  });
+
+  const latestTemplateByEmployee = new Map<
+    string,
+    (typeof previousSlips)[number]
+  >();
+  previousSlips.forEach((slip) => {
+    if (!latestTemplateByEmployee.has(slip.employeeId)) {
+      latestTemplateByEmployee.set(slip.employeeId, slip);
+    }
+  });
+
+  const details: Array<{
+    employeeId: string;
+    employeeName: string;
+    status: "generated" | "overwritten" | "skipped";
+    reason?: string;
+    slipId?: string;
+    slipNumber?: string;
+  }> = [];
+
+  let generated = 0;
+  let overwritten = 0;
+  let skippedExisting = 0;
+  let skippedNoContract = 0;
+
+  for (const employee of employees) {
+    const employeeExistingSlips = existingSlipsByEmployee.get(employee.id) ?? [];
+    const [latestExistingSlip, ...duplicateSlips] = employeeExistingSlips;
+
+    if (latestExistingSlip && !parsed.data.overwriteExisting) {
+      skippedExisting += 1;
+      details.push({
+        employeeId: employee.id,
+        employeeName: employee.fullName,
+        status: "skipped",
+        reason: `Slip bulan ${parsed.data.month} sudah ada`,
+        slipId: latestExistingSlip.id,
+        slipNumber: latestExistingSlip.slipNumber,
+      });
+      continue;
+    }
+
+    const contract = latestContractByEmployee.get(employee.id);
+    if (!contract) {
+      skippedNoContract += 1;
+      details.push({
+        employeeId: employee.id,
+        employeeName: employee.fullName,
+        status: "skipped",
+        reason: "Tidak ada kontrak aktif dengan gaji valid pada bulan ini",
+      });
+      continue;
+    }
+
+    const template = buildSlipTemplate(
+      latestTemplateByEmployee.get(employee.id),
+    );
+    const { data: createData } = buildSalarySlipCreateData({
+      employeeId: employee.id,
+      periodStart: periodStart.toISOString(),
+      periodEnd: periodEnd.toISOString(),
+      baseSalary: contract.salary,
+      allowances: 0,
+      overtimePay: 0,
+      bonuses: 0,
+      deductions: template.deductions,
+      includeBpjsHealth: template.includeBpjsHealth,
+      includeBpjsLabor: template.includeBpjsLabor,
+      includeTax: template.includeTax,
+      components: template.components,
+    });
+
+    if (latestExistingSlip && parsed.data.overwriteExisting) {
+      const overwrittenSlip = await prisma.$transaction(async (tx) => {
+        if (duplicateSlips.length > 0) {
+          await tx.salarySlip.deleteMany({
+            where: { id: { in: duplicateSlips.map((slip) => slip.id) } },
+          });
+        }
+
+        return tx.salarySlip.update({
+          where: { id: latestExistingSlip.id },
+          data: {
+            ...createData,
+            slipNumber: latestExistingSlip.slipNumber,
+          },
+        });
+      });
+
+      overwritten += 1;
+      details.push({
+        employeeId: employee.id,
+        employeeName: employee.fullName,
+        status: "overwritten",
+        reason:
+          duplicateSlips.length > 0
+            ? `Overwrite slip yang ada dan membersihkan ${duplicateSlips.length} duplikat`
+            : "Overwrite slip yang ada",
+        slipId: overwrittenSlip.id,
+        slipNumber: overwrittenSlip.slipNumber,
+      });
+      continue;
+    }
+
+    const created = await prisma.salarySlip.create({
+      data: createData,
+    });
+
+    generated += 1;
+    details.push({
+      employeeId: employee.id,
+      employeeName: employee.fullName,
+      status: "generated",
+      slipId: created.id,
+      slipNumber: created.slipNumber,
+    });
+  }
+
+  return res.json({
+    month: parsed.data.month,
+    periodStart: periodStart.toISOString(),
+    periodEnd: periodEnd.toISOString(),
+    totalEmployees: employees.length,
+    generated,
+    overwritten,
+    skippedExisting,
+    skippedNoContract,
+    details,
+  });
 });
 
 router.get("/export", async (req, res) => {

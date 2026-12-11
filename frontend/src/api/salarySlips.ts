@@ -13,6 +13,27 @@ export interface SalarySlipImportResult {
   partial: boolean
 }
 
+export interface SalarySlipGenerationDetail {
+  employeeId: string
+  employeeName: string
+  status: 'generated' | 'overwritten' | 'skipped'
+  reason?: string
+  slipId?: string
+  slipNumber?: string
+}
+
+export interface SalarySlipGenerationResult {
+  month: string
+  periodStart: string
+  periodEnd: string
+  totalEmployees: number
+  generated: number
+  overwritten: number
+  skippedExisting: number
+  skippedNoContract: number
+  details: SalarySlipGenerationDetail[]
+}
+
 export interface SalarySlipPayload {
   employeeId: string
   periodStart: string
@@ -38,6 +59,15 @@ export const getSalarySlips = async (query?: PaginationQuery): Promise<SalarySli
 
 export const createSalarySlip = async (payload: SalarySlipPayload): Promise<SalarySlip> => {
   const { data } = await apiClient.post<SalarySlip>('/salary-slips', payload)
+  return data
+}
+
+export const generateSalarySlips = async (payload: {
+  month: string
+  employeeIds?: string[]
+  overwriteExisting?: boolean
+}): Promise<SalarySlipGenerationResult> => {
+  const { data } = await apiClient.post<SalarySlipGenerationResult>('/salary-slips/generate', payload)
   return data
 }
 

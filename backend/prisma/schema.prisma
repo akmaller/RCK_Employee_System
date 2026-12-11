@@ -127,6 +127,8 @@ model AppSetting {
   salarySlipSignature       String?
   directorName              String?
   treasurerName             String?
+  employmentCertificateSignerName String?
+  employmentCertificateSignerPosition String?
   employeeCardBackgroundUrl String?
   employeeCardBackgroundBackUrl String?
   employeeCardOrientation   CardOrientation @default(LANDSCAPE)

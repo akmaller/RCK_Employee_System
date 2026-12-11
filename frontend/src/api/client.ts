@@ -1,15 +1,83 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
-const API_ROOT_URL = API_BASE_URL.replace(/\/api\/?$/, '')
+const normalizeApiBaseUrl = (value: string) => value.replace(/\/$/, '')
+const normalizeRootUrl = (value: string) => value.replace(/\/api\/?$/i, '').replace(/\/$/, '')
+
+const upgradeToSecureUrl = (value: string) => {
+  if (typeof window === 'undefined' || window.location.protocol !== 'https:') {
+    return value
+  }
+
+  try {
+    const url = new URL(value, window.location.origin)
+    if (url.protocol === 'http:') {
+      url.protocol = 'https:'
+    }
+    return url.toString()
+  } catch {
+    return value
+  }
+}
+
+const resolveApiBaseUrl = () => {
+  const configuredBaseUrl = import.meta.env.VITE_API_URL?.trim()
+  if (configuredBaseUrl) {
+    return normalizeApiBaseUrl(configuredBaseUrl)
+  }
+
+  if (import.meta.env.DEV) {
+    return 'http://localhost:4040/api'
+  }
+
+  return '/api'
+}
+
+export const API_BASE_URL = resolveApiBaseUrl()
+const API_ROOT_URL = normalizeRootUrl(API_BASE_URL)
+
+const resolveUploadsBaseUrl = () => {
+  const configuredUploadsUrl = import.meta.env.VITE_UPLOADS_URL?.trim()
+  if (configuredUploadsUrl) {
+    return normalizeRootUrl(configuredUploadsUrl)
+  }
+  return API_ROOT_URL
+}
+
+const UPLOADS_BASE_URL = resolveUploadsBaseUrl()
+
+const buildAbsoluteUrl = (baseUrl: string, path: string) => {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  if (!baseUrl) return normalizedPath
+
+  try {
+    return new URL(normalizedPath, `${baseUrl}/`).toString()
+  } catch {
+    return `${baseUrl}${normalizedPath}`
+  }
+}
+
+const rewriteManagedUploadUrl = (value: string) => {
+  try {
+    const url = new URL(
+      value,
+      typeof window !== 'undefined' ? window.location.origin : 'http://localhost',
+    )
+    if (!url.pathname.startsWith('/uploads/')) {
+      return value
+    }
+    return buildAbsoluteUrl(UPLOADS_BASE_URL, `${url.pathname}${url.search}${url.hash}`)
+  } catch {
+    return value
+  }
+}
 
 export const resolveFileUrl = (path?: string | null): string | null => {
   if (!path) return null
   if (/^https?:\/\//i.test(path)) {
-    return path
+    return upgradeToSecureUrl(rewriteManagedUploadUrl(path))
   }
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  return `${API_ROOT_URL}${normalizedPath}`
+  const targetBase = path.startsWith('/uploads/') ? UPLOADS_BASE_URL : API_ROOT_URL
+  return upgradeToSecureUrl(buildAbsoluteUrl(targetBase, path))
 }
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

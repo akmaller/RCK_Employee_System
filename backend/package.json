@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "npm run prisma:prepare --silent && nodemon --watch src --exec ts-node src/index.ts",
-    "build": "npm run prisma:prepare --silent && tsc",
+    "dev": "npm run prisma:generate --silent && nodemon --watch src --exec ts-node src/index.ts",
+    "build": "npm run prisma:generate --silent && tsc",
     "start": "node dist/index.js",
     "db:init": "node scripts/sqlite-init.js",
     "prisma:prepare": "node scripts/set-prisma-provider.js",

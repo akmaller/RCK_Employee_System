@@ -6,11 +6,33 @@ import { generateCode } from "../utils/codeGenerator";
 
 const router = Router();
 
+const normalizeCurrencyCode = (value?: string | null) => {
+  if (!value) return "IDR";
+
+  const trimmed = value.trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  const embeddedCode = trimmed.match(/[A-Z]{3}/)?.[0];
+  return embeddedCode ?? trimmed;
+};
+
+const currencyCodeSchema = z.preprocess(
+  (value) =>
+    typeof value === "string" || value === undefined || value === null
+      ? normalizeCurrencyCode(value ?? undefined)
+      : value,
+  z
+    .string()
+    .regex(/^[A-Z]{3}$/, "Currency harus berupa kode 3 huruf, misalnya IDR"),
+);
+
 const contractSchema = z.object({
   employeeId: z.string(),
   positionId: z.string(),
   salary: z.number().nonnegative(),
-  currency: z.string().default("IDR"),
+  currency: currencyCodeSchema,
   startDate: z.string(),
   endDate: z.string(),
   notes: z.string().optional(),

@@ -7,6 +7,7 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import App from './App'
 import './index.css'
 import { AuthProvider } from './providers/AuthProvider'
+import { NotificationProvider } from './providers/NotificationProvider'
 import { ThemeModeProvider } from './providers/ThemeModeProvider'
 
 const queryClient = new QueryClient()
@@ -16,11 +17,13 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ThemeModeProvider>
-          <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="id">
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
-          </LocalizationProvider>
+          <NotificationProvider>
+            <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="id">
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </LocalizationProvider>
+          </NotificationProvider>
         </ThemeModeProvider>
       </AuthProvider>
     </QueryClientProvider>

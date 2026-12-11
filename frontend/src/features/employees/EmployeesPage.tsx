@@ -2,23 +2,26 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
-import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import Chip from '@mui/material/Chip'
+import TextField from '@mui/material/TextField'
+import MenuItem from '@mui/material/MenuItem'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
-import Alert from '@mui/material/Alert'
-import Snackbar from '@mui/material/Snackbar'
-import CircularProgress from '@mui/material/CircularProgress'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import DownloadIcon from '@mui/icons-material/Download'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
 import IdentificationIcon from '@mui/icons-material/Badge'
 import VisibilityIcon from '@mui/icons-material/Visibility'
+import DescriptionIcon from '@mui/icons-material/Description'
 import { DataGrid, type GridColDef } from '@mui/x-data-grid'
+import PageHero from '@/components/ui/PageHero'
+import SectionPanel from '@/components/ui/SectionPanel'
+import EmptyState from '@/components/ui/EmptyState'
+import ConfirmationDialog from '@/components/ui/ConfirmationDialog'
 import { dataGridBaseStyles, dataGridHeight, dataGridInitialState, dataGridPageSizeOptions } from '@/theme/dataGrid'
 import { EmployeeFormDialog } from './EmployeeFormDialog'
 import {
@@ -31,33 +34,64 @@ import {
   exportEmployees,
   type EmployeeImportSummary,
 } from '@/api/employees'
-import { downloadEmployeeCard } from '@/utils/pdf'
+import { downloadEmployeeCard, downloadWorkCertificatePDF } from '@/utils/pdf'
 import { handleApiError } from '@/api/client'
 import { formatDate } from '@/utils/format'
 import type { Employee } from '@/api/types'
 import { useAppSettingsQuery } from '@/hooks/useAppSettings'
+import { useNotifier } from '@/hooks/useNotifier'
 
 export const EmployeesPage = () => {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingEmployee, setEditingEmployee] = useState<Employee | undefined>(undefined)
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [deletingEmployee, setDeletingEmployee] = useState<Employee | null>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [contractFilter, setContractFilter] = useState<'ALL' | 'WITH_CONTRACT' | 'WITHOUT_CONTRACT'>('ALL')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const appSettingsQuery = useAppSettingsQuery()
+  const notifier = useNotifier()
 
   const employeesQuery = useQuery({ queryKey: ['employees'], queryFn: getEmployees })
+  const totalEmployees = employeesQuery.data?.length ?? 0
+  const employeesWithContract = (employeesQuery.data ?? []).filter((employee) => employee.activeContract).length
+  const marriedEmployees = (employeesQuery.data ?? []).filter(
+    (employee) => employee.maritalStatus === 'MARRIED',
+  ).length
+  const filteredEmployees = useMemo(() => {
+    const keyword = searchTerm.trim().toLowerCase()
+
+    return (employeesQuery.data ?? []).filter((employee) => {
+      if (contractFilter === 'WITH_CONTRACT' && !employee.activeContract) return false
+      if (contractFilter === 'WITHOUT_CONTRACT' && employee.activeContract) return false
+      if (!keyword) return true
+
+      const haystack = [
+        employee.fullName,
+        employee.phoneNumber,
+        employee.email ?? '',
+        employee.nationalId,
+        employee.position?.title ?? '',
+        employee.activeContract?.positionTitle ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+
+      return haystack.includes(keyword)
+    })
+  }, [contractFilter, employeesQuery.data, searchTerm])
 
   const createMutation = useMutation({
     mutationFn: ({ payload, photo }: { payload: EmployeePayload; photo?: File | null }) =>
       createEmployee(payload, photo),
     onSuccess: () => {
-      setFeedback({ type: 'success', message: 'Pegawai berhasil ditambahkan' })
+      notifier.success('Pegawai berhasil ditambahkan')
       queryClient.invalidateQueries({ queryKey: ['employees'] })
       setDialogOpen(false)
     },
     onError: (error: unknown) => {
-      setFeedback({ type: 'error', message: handleApiError(error) })
+      notifier.error(handleApiError(error))
     },
   })
 
@@ -72,25 +106,24 @@ export const EmployeesPage = () => {
       photo?: File | null
     }) => updateEmployee(id, payload, photo),
     onSuccess: () => {
-      setFeedback({ type: 'success', message: 'Data pegawai diperbarui' })
+      notifier.success('Data pegawai diperbarui')
       queryClient.invalidateQueries({ queryKey: ['employees'] })
       setDialogOpen(false)
       setEditingEmployee(undefined)
     },
-    onError: (error: unknown) => setFeedback({ type: 'error', message: handleApiError(error) }),
+    onError: (error: unknown) => notifier.error(handleApiError(error)),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteEmployee(id),
     onSuccess: () => {
-      setFeedback({ type: 'success', message: 'Pegawai dihapus' })
+      notifier.success('Pegawai dihapus')
       queryClient.invalidateQueries({ queryKey: ['employees'] })
     },
     onError: (error: unknown) =>
-      setFeedback({
-        type: 'error',
-        message: handleApiError(error) || 'Gagal menghapus pegawai. Pastikan tidak ada kontrak terkait.',
-      }),
+      notifier.error(
+        handleApiError(error) || 'Gagal menghapus pegawai. Pastikan tidak ada kontrak terkait.',
+      ),
   })
 
   const importMutation = useMutation({
@@ -102,10 +135,14 @@ export const EmployeesPage = () => {
         summary.failed > 0 && summary.errors.length > 0
           ? `${baseMessage} ${summary.failed} baris gagal. Contoh kesalahan (baris ${summary.errors[0].row}): ${summary.errors[0].error}`
           : baseMessage
-      setFeedback({ type: summary.failed > 0 ? 'error' : 'success', message })
+      if (summary.failed > 0) {
+        notifier.warning(message, 6000)
+      } else {
+        notifier.success(message)
+      }
     },
     onError: (error: unknown) => {
-      setFeedback({ type: 'error', message: handleApiError(error) })
+      notifier.error(handleApiError(error))
     },
   })
 
@@ -135,7 +172,7 @@ export const EmployeesPage = () => {
     const file = event.target.files?.[0]
     if (!file) return
     if (!file.name.toLowerCase().endsWith('.csv')) {
-      setFeedback({ type: 'error', message: 'Harap pilih file CSV (.csv).' })
+      notifier.error('Harap pilih file CSV (.csv).')
       event.target.value = ''
       return
     }
@@ -154,9 +191,9 @@ export const EmployeesPage = () => {
       link.click()
       link.remove()
       window.URL.revokeObjectURL(url)
-      setFeedback({ type: 'success', message: 'Export CSV berhasil.' })
+      notifier.success('Export CSV berhasil.')
     } catch (error) {
-      setFeedback({ type: 'error', message: handleApiError(error) })
+      notifier.error(handleApiError(error))
     }
   }
 
@@ -216,7 +253,7 @@ export const EmployeesPage = () => {
       {
         field: 'actions',
         headerName: 'Aksi',
-        width: 220,
+        width: 264,
         sortable: false,
         filterable: false,
         renderCell: ({ row }) => (
@@ -234,11 +271,26 @@ export const EmployeesPage = () => {
                     await downloadEmployeeCard(row, appSettingsQuery.data ?? null)
                   } catch (error) {
                     console.error('Gagal membuat kartu pegawai', error)
-                    setFeedback({ type: 'error', message: 'Gagal membuat kartu pegawai.' })
+                    notifier.error('Gagal membuat kartu pegawai.')
                   }
                 }}
               >
                 <IdentificationIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Unduh Surat Keterangan Kerja">
+              <IconButton
+                color="primary"
+                onClick={async () => {
+                  try {
+                    await downloadWorkCertificatePDF(row, appSettingsQuery.data ?? null)
+                  } catch (error) {
+                    console.error('Gagal membuat surat keterangan kerja', error)
+                    notifier.error('Gagal membuat surat keterangan kerja.')
+                  }
+                }}
+              >
+                <DescriptionIcon />
               </IconButton>
             </Tooltip>
             <Tooltip title="Edit">
@@ -247,7 +299,7 @@ export const EmployeesPage = () => {
               </IconButton>
             </Tooltip>
             <Tooltip title="Hapus">
-              <IconButton color="error" onClick={() => deleteMutation.mutate(row.id)}>
+              <IconButton color="error" onClick={() => setDeletingEmployee(row)}>
                 <DeleteIcon />
               </IconButton>
             </Tooltip>
@@ -255,91 +307,114 @@ export const EmployeesPage = () => {
         ),
       },
     ],
-    [deleteMutation, handleEdit, appSettingsQuery.data, navigate],
+    [handleEdit, appSettingsQuery.data, navigate, notifier],
   )
 
   return (
     <Stack spacing={3}>
-      <Stack
-        direction={{ xs: 'column', lg: 'row' }}
-        justifyContent="space-between"
-        alignItems={{ xs: 'flex-start', lg: 'center' }}
-        spacing={2.5}
-        sx={{ flexWrap: 'wrap', rowGap: 2 }}
-      >
-        <Stack spacing={0.5}>
-          <Typography variant="h5" fontWeight={700} sx={{ color: 'text.primary' }}>
-            Data Pegawai
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Kelola data pegawai, termasuk informasi keluarga dan jabatan.
-          </Typography>
-        </Stack>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1}
-          sx={{
-            width: { xs: '100%', sm: 'auto' },
-            flexWrap: 'wrap',
-            rowGap: 1,
-          }}
-        >
-          <input
-            type="file"
-            accept=".csv"
-            ref={fileInputRef}
-            onChange={handleFileSelected}
-            style={{ display: 'none' }}
-          />
-          <Button
-            variant="outlined"
-            startIcon={<UploadFileIcon />}
-            onClick={handleImportClick}
-            disabled={importMutation.isPending}
-            fullWidth
-          >
-            {importMutation.isPending ? 'Mengunggah...' : 'Import CSV'}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<DownloadIcon />}
-            onClick={handleExport}
-            fullWidth
-          >
-            Export CSV
-          </Button>
-          <Button variant="contained" onClick={handleOpenCreate} fullWidth>
+      <PageHero
+        eyebrow="Sumber Daya Manusia"
+        title="Data Pegawai"
+        description="Kelola profil pegawai, kontrak aktif, dan data keluarga dari tampilan yang lebih ringkas serta lebih mudah dibaca di semua ukuran layar."
+        stats={[
+          { label: 'Total Pegawai', value: totalEmployees },
+          { label: 'Kontrak Aktif', value: employeesWithContract },
+          { label: 'Status Menikah', value: marriedEmployees },
+        ]}
+        actions={
+          <Button variant="contained" onClick={handleOpenCreate} sx={{ width: { xs: '100%', sm: 'auto' } }}>
             Tambah Pegawai
           </Button>
-        </Stack>
-      </Stack>
+        }
+      />
 
-      <Paper
-        sx={{
-          p: { xs: 1.5, md: 2 },
-          borderRadius: 3,
-          width: '100%',
-          overflow: 'hidden',
-        }}
-      >
-        {employeesQuery.isLoading ? (
-          <Stack alignItems="center" justifyContent="center" sx={{ height: 360 }}>
-            <CircularProgress />
+      <input
+        type="file"
+        accept=".csv"
+        ref={fileInputRef}
+        onChange={handleFileSelected}
+        style={{ display: 'none' }}
+      />
+
+      <SectionPanel
+        title="Daftar Pegawai"
+        description={`Cari data pegawai, batasi berdasarkan kontrak, lalu jalankan import atau export CSV dari toolbar yang sama. Menampilkan ${filteredEmployees.length} dari ${totalEmployees} pegawai.`}
+        action={
+          <Stack
+            direction={{ xs: 'column', lg: 'row' }}
+            spacing={1}
+            sx={{ width: { xs: '100%', lg: 'auto' } }}
+          >
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
+              <TextField
+                size="small"
+                label="Cari Pegawai"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Nama, NIK, HP, jabatan"
+                sx={{ width: { xs: '100%', md: 250 } }}
+              />
+              <TextField
+                select
+                size="small"
+                label="Kontrak"
+                value={contractFilter}
+                onChange={(event) => setContractFilter(event.target.value as typeof contractFilter)}
+                sx={{ width: { xs: '100%', md: 170 } }}
+              >
+                <MenuItem value="ALL">Semua</MenuItem>
+                <MenuItem value="WITH_CONTRACT">Ada Kontrak</MenuItem>
+                <MenuItem value="WITHOUT_CONTRACT">Belum Ada</MenuItem>
+              </TextField>
+            </Stack>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<UploadFileIcon />}
+                onClick={handleImportClick}
+                disabled={importMutation.isPending}
+              >
+                {importMutation.isPending ? 'Mengunggah...' : 'Import CSV'}
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                onClick={handleExport}
+                disabled={importMutation.isPending}
+              >
+                Export CSV
+              </Button>
+            </Stack>
           </Stack>
+        }
+      >
+        {!employeesQuery.isLoading && filteredEmployees.length === 0 ? (
+          <EmptyState
+            title={searchTerm || contractFilter !== 'ALL' ? 'Tidak ada pegawai yang cocok' : 'Belum ada data pegawai'}
+            description={
+              searchTerm || contractFilter !== 'ALL'
+                ? 'Ubah kata kunci atau filter kontrak untuk menampilkan pegawai yang sesuai.'
+                : 'Tambahkan pegawai baru atau impor data CSV untuk mulai membangun daftar pegawai.'
+            }
+            minHeight={320}
+          />
         ) : (
           <Box sx={{ width: '100%', height: dataGridHeight }}>
             <DataGrid
-              rows={employeesQuery.data ?? []}
+              rows={filteredEmployees}
               columns={columns}
               getRowId={(row) => row.id}
               disableRowSelectionOnClick
               initialState={dataGridInitialState}
               pageSizeOptions={dataGridPageSizeOptions}
+              loading={employeesQuery.isLoading}
               sx={dataGridBaseStyles}
             />
           </Box>
         )}
-      </Paper>
+      </SectionPanel>
 
       <EmployeeFormDialog
         open={dialogOpen}
@@ -348,14 +423,26 @@ export const EmployeesPage = () => {
         initialData={editingEmployee}
       />
 
-      <Snackbar
-        open={Boolean(feedback)}
-        autoHideDuration={4000}
-        onClose={() => setFeedback(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
-        {feedback ? <Alert severity={feedback.type}>{feedback.message}</Alert> : undefined}
-      </Snackbar>
+      <ConfirmationDialog
+        open={Boolean(deletingEmployee)}
+        onClose={() => setDeletingEmployee(null)}
+        onConfirm={async () => {
+          if (!deletingEmployee) return
+          try {
+            await deleteMutation.mutateAsync(deletingEmployee.id)
+          } catch {
+            return
+          } finally {
+            setDeletingEmployee(null)
+          }
+        }}
+        title="Hapus data pegawai?"
+        description={`Data ${deletingEmployee?.fullName ?? 'pegawai'} akan dihapus dari daftar. Pastikan tidak ada kontrak aktif atau data terkait yang masih dibutuhkan.`}
+        confirmLabel="Hapus Pegawai"
+        confirmColor="error"
+        tone="danger"
+        loading={deleteMutation.isPending}
+      />
     </Stack>
   )
 }

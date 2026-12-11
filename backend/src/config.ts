@@ -50,6 +50,11 @@ const parseOrigins = (value?: string): true | string[] => {
     .filter(Boolean);
 };
 
+const normalizePublicUrl = (value?: string): string | undefined => {
+  if (!value || value.trim() === "") return undefined;
+  return value.trim().replace(/\/$/, "");
+};
+
 export const config = {
   port: numeric(getEnv("PORT", "4000")),
   jwtSecret: getEnv("JWT_SECRET"),
@@ -60,6 +65,8 @@ export const config = {
   databaseProvider: getEnv("DATABASE_PROVIDER", "sqlite"),
   databaseUrl: getEnv("DATABASE_URL"),
   clientOrigins: parseOrigins(process.env.CLIENT_ORIGIN),
+  publicApiUrl: normalizePublicUrl(process.env.PUBLIC_API_URL),
+  publicUploadsUrl: normalizePublicUrl(process.env.PUBLIC_UPLOADS_URL),
   session: {
     cookieName: process.env.SESSION_COOKIE_NAME || "rck_session",
     refreshCookieName: process.env.REFRESH_COOKIE_NAME || "rck_refresh",

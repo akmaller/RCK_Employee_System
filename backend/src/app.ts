@@ -12,6 +12,8 @@ import { swaggerRouter } from "./swagger";
 export const createApp = () => {
   const app = express();
 
+  app.set("trust proxy", true);
+
   const uploadsRoot = path.resolve(process.cwd(), "uploads");
   const brandingDir = path.join(uploadsRoot, "branding");
   [uploadsRoot, brandingDir].forEach((dir) => {
@@ -19,6 +21,15 @@ export const createApp = () => {
       fs.mkdirSync(dir, { recursive: true });
     }
   });
+
+  const normalizeOrigins = () => {
+    if (config.clientOrigins === true) return true;
+    if (Array.isArray(config.clientOrigins)) {
+      return config.clientOrigins.map((origin) => origin.replace(/\/$/, ""));
+    }
+    return [];
+  };
+  const allowedOrigins = normalizeOrigins();
 
   app.use(helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -56,6 +67,23 @@ export const createApp = () => {
   app.get("/health", (_req, res) =>
     res.json({ status: "ok", time: new Date().toISOString() }),
   );
+
+  app.use("/uploads", (req, res, next) => {
+    const requestOrigin = req.headers.origin;
+    if (requestOrigin) {
+      const normalizedOrigin = requestOrigin.replace(/\/$/, "");
+      if (allowedOrigins === true) {
+        res.header("Access-Control-Allow-Origin", requestOrigin);
+        res.header("Vary", "Origin");
+      } else if (allowedOrigins.includes(normalizedOrigin)) {
+        res.header("Access-Control-Allow-Origin", requestOrigin);
+        res.header("Vary", "Origin");
+      }
+    } else if (allowedOrigins === true) {
+      res.header("Access-Control-Allow-Origin", "*");
+    }
+    next();
+  });
 
   app.use("/uploads", express.static(uploadsRoot));
 
