@@ -12,6 +12,13 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+PRODUCTION_ENGINE = 'libquery_engine-debian-openssl-3.0.x.so.node'
+
+
+def check_production_engine(backend):
+    engine = Path(backend) / 'node_modules/.prisma/client' / PRODUCTION_ENGINE
+    if not engine.is_file() or engine.stat().st_size == 0:
+        raise RuntimeError('Production Prisma OpenSSL 3 engine missing; refusing to publish runtime')
 
 def run(args):
     subprocess.run(args, check=True, cwd=ROOT)
@@ -99,6 +106,7 @@ def main():
         run(['npm', 'ci', '--prefix', str(backend), '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'])
         prune_build_only_peers(backend)
         shutil.copytree(ROOT / 'backend/node_modules/.prisma/client', backend / 'node_modules/.prisma/client', dirs_exist_ok=True)
+        check_production_engine(backend)
         for name in ['dist', 'src', 'prisma', 'scripts']:
             copy_code(ROOT / 'backend' / name, backend / name)
         (backend / 'release.json').write_text(json.dumps({'commit': args.commit}) + '\n')

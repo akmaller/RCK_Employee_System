@@ -23,6 +23,9 @@ with tempfile.TemporaryDirectory(prefix='release-smoke-') as tmp:
         'JWT_SECRET': 'synthetic-ci-only-secret-never-used-on-server', 'ADMIN_DEFAULT_USERNAME': 'smoke-test',
         'ADMIN_DEFAULT_PASSWORD': 'SyntheticCiPassword1!', 'PORT': '45040', 'CLIENT_ORIGIN': 'http://127.0.0.1',
         'SESSION_COOKIE_SECURE': 'false'}
+    # Exercise the exact production engine, even if the runner has another
+    # OpenSSL library installed alongside OpenSSL 3.
+    env['PRISMA_QUERY_ENGINE_LIBRARY'] = str((stage / 'backend/node_modules/.prisma/client/libquery_engine-debian-openssl-3.0.x.so.node').resolve())
     subprocess.run(['node', str(root / 'backend/node_modules/prisma/build/index.js'), 'db', 'push', '--skip-generate'], cwd=root / 'backend', env=env, check=True)
     try:
         processes.append(subprocess.Popen(['node', 'dist/index.js'], cwd=stage / 'backend', env=env, start_new_session=True))

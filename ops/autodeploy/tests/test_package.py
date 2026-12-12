@@ -7,6 +7,17 @@ spec = importlib.util.spec_from_file_location('package_release', Path(__file__).
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 
 class RuntimePackagingTests(unittest.TestCase):
+    def test_openssl_1_engine_alone_cannot_be_published_to_openssl_3_server(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            client = root / 'node_modules/.prisma/client'
+            client.mkdir(parents=True)
+            (client / 'libquery_engine-debian-openssl-1.1.x.so.node').write_bytes(b'old engine')
+            with self.assertRaisesRegex(RuntimeError, 'OpenSSL 3 engine missing'):
+                m.check_production_engine(root)
+            (client / m.PRODUCTION_ENGINE).write_bytes(b'production engine')
+            m.check_production_engine(root)
+
     def test_optional_build_peers_are_removed_but_required_dependency_graph_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

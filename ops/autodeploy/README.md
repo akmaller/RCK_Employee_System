@@ -2,6 +2,8 @@
 
 Alur produksi: push `main` → pengujian GitHub Actions → build Linux x64 → paket runtime dan bukti asal build → GitHub Release lengkap → server memeriksa setiap 120 detik → persiapan sambil versi lama tetap hidup → backup SQLite → penghentian singkat dua service aaPanel → pergantian pointer rilis → readiness → buka kembali API.
 
+Build menggunakan Ubuntu 24.04 dengan Node 22.19.0 seperti runtime aaPanel. Paket wajib memuat engine Prisma `debian-openssl-3.0.x` untuk server produksi; smoke test memuat engine tersebut secara eksplisit dengan database sintetis. Paket yang hanya berisi engine OpenSSL 1.1 ditolak sebelum diterbitkan. Skema database tidak diubah untuk penyesuaian engine ini.
+
 Tidak ada koneksi SSH masuk dari GitHub, private key server di GitHub, webhook publik, runner GitHub di server, build di produksi, atau penyalinan penuh dependency saat pergantian versi. Pemeriksaan paket mengikat repository, commit `main`, workflow penerbit, runner GitHub, serta hash artifact melalui `gh attestation verify`. Action pihak ketiga dipasang dengan commit hash. Repo publik ini memungkinkan server mengunduh rilis dan bukti tanpa token GitHub.
 
 ## Batas keselamatan
