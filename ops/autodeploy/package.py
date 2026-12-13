@@ -115,6 +115,7 @@ def main():
         run(['npm', 'ci', '--prefix', str(frontend), '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'])
         for name in ['dist', 'src']:
             copy_code(ROOT / 'frontend' / name, frontend / name)
+        shutil.copy2(ROOT / 'ops/frontend-runtime/server.mjs', frontend / 'src/runtime-server.mjs')
         schema = hashlib.sha256((backend / 'prisma/schema.prisma').read_bytes()).hexdigest()
         (stage / 'manifest.json').write_text(json.dumps({'version': 1, 'commit': args.commit,
             'repository': 'akmaller/RCK_Employee_System', 'platform': 'linux-x64', 'schema_sha256': schema}, indent=2) + '\n')

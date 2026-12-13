@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "preview": "vite preview --configLoader native --host 127.0.0.1 --port 5173 --strictPort"
+    "preview": "node src/runtime-server.mjs"
   },
   "dependencies": {
+    "sirv": "3.0.2",
     "vite": "7.3.8"
   }
 }

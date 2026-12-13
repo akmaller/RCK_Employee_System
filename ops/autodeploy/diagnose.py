@@ -3,6 +3,12 @@
 from pathlib import Path
 import json,os,pwd,re,sqlite3,socket,subprocess,time
 if os.geteuid()!=0:raise SystemExit('Root required')
+def journal(*args):
+    result = subprocess.run(['journalctl', *args, '--no-pager'], capture_output=True, text=True)
+    # journalctl returns 1 when --grep has no matches. That is a valid empty report.
+    if result.returncode not in (0, 1):
+        raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
+    return result.stdout
 subprocess.run(['systemctl','stop','rck-employee-autodeploy.service'],check=True)
 app=Path('/www/wwwroot/pegawai_bimata')
 for port,name in [(4040,'Pegawai_Bimata_backend'),(5173,'Pegawai_Bimata_Front')]:
@@ -19,8 +25,10 @@ report={'transaction':json.loads(transaction.read_text()) if transaction.exists(
         'database_snapshot':str(backup),'active':(app/'.release-commit').read_text().strip(),
         'backend_dist_is_symlink':(app/'backend/dist').is_symlink(),
         'frontend_dist_is_symlink':(app/'frontend/dist').is_symlink(),
-        'unit_log':subprocess.check_output(['journalctl','-u','rck-employee-autodeploy.service','--grep','Traceback|Error|failed|activating|rolled_back|verifying','-n','100','--no-pager'],text=True)}
+        'unit_log':journal('-u','rck-employee-autodeploy.service','--grep','Traceback|Error|failed|activating|rolled_back|verifying','-n','100')}
 report['runtime_logs'] = {}
+report['kernel_runtime_events'] = journal(
+    '-k', '--since', '30 minutes ago', '--grep', 'oom|Out of memory|Killed process', '-n', '30')
 for name in ['Pegawai_Bimata_backend', 'Pegawai_Bimata_Front']:
     log = Path('/www/wwwlogs/nodejs') / (name + '.log')
     if log.is_file():

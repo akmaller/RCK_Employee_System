@@ -31,6 +31,7 @@ jobs:
         run: |
           npm --prefix backend ci --no-fund
           npm --prefix frontend ci --no-fund
+          npm --prefix ops/frontend-runtime ci --ignore-scripts --no-fund
           npm --prefix backend audit --omit=dev --audit-level=critical
           npm --prefix frontend audit --omit=dev --audit-level=critical
           npm --prefix ops/frontend-runtime audit --omit=dev --audit-level=critical

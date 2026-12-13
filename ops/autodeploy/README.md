@@ -25,7 +25,7 @@ Jalankan `install.py` dari direktori yang juga berisi `agent.py` dan `employee-a
 sudo python3 /home/codex-agent/employee-autodeploy/install.py
 ```
 
-Service `rck-employee-autodeploy.service` aktif saat boot. Installer melindungi binding kode aplikasi, tetapi mempertahankan izin tulis data, unggahan, dan folder temporer. Service menggunakan pembatasan filesystem systemd; `KillMode=process` menjaga service aplikasi tetap hidup jika poller dihentikan. Pemasangan aaPanel tetap memakai nama dan port yang sama: backend `4040`, frontend `5173`. Frontend memakai runtime Vite minimal dengan config loader native dan binding loopback.
+Service `rck-employee-autodeploy.service` aktif saat boot. Installer melindungi binding kode aplikasi, tetapi mempertahankan izin tulis data, unggahan, dan folder temporer. Service menggunakan pembatasan filesystem systemd; `KillMode=process` menjaga service aplikasi tetap hidup jika poller dihentikan. Pemasangan aaPanel tetap memakai nama dan port yang sama: backend `4040`, frontend `5173`. Frontend menjalankan server statis Node/sirv melalui perintah aaPanel `npm run preview`, dengan binding loopback, validasi Host, SPA fallback, dan kegagalan eksplisit bila port sudah digunakan. Runtime tidak bergantung pada sesi terminal. Dependency Vite dipertahankan agar pemeriksaan paket pengendali root yang sudah terpasang tetap kompatibel.
 
 Jangan menjalankan script deploy manual lama setelah symlink `current` terpasang. Script baru mengenali pengendali otomatis dan menolak alur lama.
 

@@ -29,7 +29,8 @@ with tempfile.TemporaryDirectory(prefix='release-smoke-') as tmp:
     subprocess.run(['node', str(root / 'backend/node_modules/prisma/build/index.js'), 'db', 'push', '--skip-generate'], cwd=root / 'backend', env=env, check=True)
     try:
         processes.append(subprocess.Popen(['node', 'dist/index.js'], cwd=stage / 'backend', env=env, start_new_session=True))
-        processes.append(subprocess.Popen(['node', 'node_modules/vite/bin/vite.js', 'preview', '--configLoader', 'native', '--host', '127.0.0.1', '--port', '45173', '--strictPort'], cwd=stage / 'frontend', env=env, start_new_session=True))
+        frontend_env = {**env, 'FRONTEND_PORT': '45173'}
+        processes.append(subprocess.Popen(['npm', 'run', 'preview'], cwd=stage / 'frontend', env=frontend_env, stdin=subprocess.DEVNULL, start_new_session=True))
         for _ in range(40):
             try:
                 data = json.load(urllib.request.urlopen('http://127.0.0.1:45040/health/ready', timeout=2))
