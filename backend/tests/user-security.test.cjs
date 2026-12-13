@@ -54,6 +54,27 @@ test("user management, session revocation, TOTP and one-use recovery on an isola
   const login = (username, password, code) =>
     call("/auth/login", "POST", { username, password, code });
   try {
+    await t.test("favicon uses uploaded icon before login without exposing settings", async () => {
+      await prisma.appSetting.create({ data: {
+        id: "singleton", iconUrl: "/uploads/branding/icon-synthetic.png",
+        logoUrl: "/uploads/branding/logo-synthetic.png", directorName: "Synthetic private setting",
+      } });
+      let response = await fetch(base + "/branding/icon", { redirect: "manual" });
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get("location"), "/uploads/branding/icon-synthetic.png");
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal((await call("/settings")).status, 401);
+      await prisma.appSetting.update({ where: { id: "singleton" }, data: { iconUrl: null } });
+      response = await fetch(base + "/branding/icon", { redirect: "manual" });
+      assert.equal(response.headers.get("location"), "/uploads/branding/logo-synthetic.png");
+      await prisma.appSetting.update({ where: { id: "singleton" }, data: {
+        iconUrl: "https://untrusted.example/private-image.png", logoUrl: null,
+      } });
+      response = await fetch(base + "/branding/icon", { redirect: "manual" });
+      assert.equal(response.status, 204);
+      assert.equal(response.headers.get("location"), null);
+      await prisma.appSetting.update({ where: { id: "singleton" }, data: { iconUrl: null } });
+    });
     const admin = await login("admin-test", pass);
     assert.equal(admin.status, 200);
     const adminCookie = admin.cookie;
